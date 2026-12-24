@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Cloud Hop • Sky Arcade</title>
+<meta name="theme-color" content="#58b4fa">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#63b7fc;overflow:hidden}
+canvas{display:block;image-rendering:pixelated}
+#game{width:100%;height:100dvh;position:absolute;inset:0}
+button{position:absolute;background:none;border:0;cursor:pointer;padding:0;color:white;outline-offset:4px}
+button:hover{filter:brightness(1.09);transform:translateY(-2px)}
+button:active{transform:translateY(3px)}
+button:focus-visible{outline:3px dashed white}
+button canvas{width:100%;height:100%;pointer-events:none}
+#announce{position:fixed;left:-200vw}
+</style>
+<canvas id="game" aria-label="Cloud Hop. Run across the islands and collect coins. Tap or press Space to jump, and again in the air to double jump. Avoid spikes. P pauses."></canvas>
+<div id="announce" aria-live="polite"></div>
+<button id="sound" aria-label="Mute"><canvas></canvas></button>
+<button id="info" aria-label="How to play"><canvas></canvas></button>
+<button id="pause" aria-label="Pause"><canvas></canvas></button>
+<button id="play" aria-label="Play"><canvas></canvas></button>
+<button id="home" aria-label="Title screen"><canvas></canvas></button>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</html>
