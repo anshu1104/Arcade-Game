@@ -1,28 +1,50 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#447fed">
 <title>Cloud Hop • Sky Arcade</title>
-<meta name="theme-color" content="#58b4fa">
-<style>
-*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#63b7fc;overflow:hidden}
-canvas{display:block;image-rendering:pixelated}
-#game{width:100%;height:100dvh;position:absolute;inset:0}
-button{position:absolute;background:none;border:0;cursor:pointer;padding:0;color:white;outline-offset:4px}
-button:hover{filter:brightness(1.09);transform:translateY(-2px)}
-button:active{transform:translateY(3px)}
-button:focus-visible{outline:3px dashed white}
-button canvas{width:100%;height:100%;pointer-events:none}
-#announce{position:fixed;left:-200vw}
-</style>
-<canvas id="game" aria-label="Cloud Hop. Run across the islands and collect coins. Tap or press Space to jump, and again in the air to double jump. Avoid spikes. P pauses."></canvas>
-<div id="announce" aria-live="polite"></div>
-<button id="sound" aria-label="Mute"><canvas></canvas></button>
-<button id="info" aria-label="How to play"><canvas></canvas></button>
-<button id="pause" aria-label="Pause"><canvas></canvas></button>
-<button id="play" aria-label="Play"><canvas></canvas></button>
-<button id="home" aria-label="Title screen"><canvas></canvas></button>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Cloud Hop. Jump with Space or tap. Jump again in midair. Collect coins and avoid spikes."></canvas>
+<header>
+ <div class="stats">
+  <div class="badge" id="wallet" title="Coins"><canvas id="coin"></canvas><b id="amount"></b></div>
+  <div class="badge" id="best" title="Best run"><canvas id="crown"></canvas><b id="record"></b></div>
+  <div class="badge" id="life"><canvas id="hearts"></canvas></div>
+ </div>
+ <div class="tools">
+  <button id="theme"></button><button id="sound"></button><button id="help"></button><button id="pause" hidden></button>
+ </div>
+</header>
+<div id="menu">
+ <div id="actions"><button class="gold" id="play" aria-label="Play"></button><button id="duel" aria-label="Two player Wi-Fi race"></button></div>
+ <nav>
+  <button id="rider" aria-label="Choose rider"></button>
+  <button id="garage" aria-label="Choose running or a bike"></button>
+  <button id="worlds" aria-label="Choose world and level"></button>
+ </nav>
+</div>
+<div id="inRun" hidden>
+ <div id="track">
+  <div id="trackText"></div>
+  <div id="bar"><i id="myBar"></i><i id="theirBar"></i></div>
+ </div>
+ <div id="message" aria-live="polite"></div>
+ <button id="jump" class="gold" aria-label="Jump"></button>
+</div>
+<dialog id="panel" aria-labelledby="caption">
+ <div class="heading"><h1 id="caption"></h1><button id="close" aria-label="Close"></button></div>
+ <div id="contents"></div>
+</dialog>
+<div id="toast" role="status"></div>
+<script src="course.js"></script>
 <script src="art.js"></script>
+<script src="characters.js"></script>
+<script src="race.js"></script>
 <script src="game.js"></script>
+<script src="ui.js"></script>
+</body>
 </html>
