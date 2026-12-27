@@ -1,0 +1,7 @@
+{
+  "name": "cloud-hop-arcade",
+  "version": "3.0.0",
+  "private": true,
+  "scripts": {"test": "node test.cjs && node test-room.mjs", "lan": "node lan.mjs"},
+  "dependencies": {"@vercel/functions":"^3.0.0"}
+}
