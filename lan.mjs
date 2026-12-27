@@ -50,7 +50,7 @@ const server=http.createServer(async(req,res)=>{
  if(path==='/room'){
   if(msg.host===true){
    if(room)return reply(409,'A race is already open. Join it or wait for it to close.');
-   room={code:randomBytes(4).toString('hex').toUpperCase(),players:[],created:Date.now()}
+   room={code:randomBytes(3).toString('hex').toUpperCase(),players:[],created:Date.now()}
   }else if(!room||room.code!==msg.code||room.players.length!==1)return reply(404,'Check the room code and try again.');
   const token=key();
   room.players.push({token});return reply(200,{token,code:room.code})

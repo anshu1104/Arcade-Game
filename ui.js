@@ -64,7 +64,7 @@ function progress(){
  $('message').classList.toggle('tip',msg==='TAP TWICE TO DOUBLE JUMP');
  if($('message').textContent!==String(msg))$('message').textContent=msg;
  let text=track.stage===3?'ENDLESS  '+Math.floor(run.x/10)+' m':track.stage+1+' / 3   '+worlds[activeWorld].name.toUpperCase();
- if(rival)text='YOU '+Math.floor(run.x/10)+'m   ·   P2 '+(rival.result==='out'?'OUT':Math.floor(rival.x/10)+'m');
+ if(rival)text=choice().name+' '+Math.floor(run.x/10)+'m · '+remoteChoice.name+' '+(rival.result==='out'?'OUT':Math.floor(rival.x/10)+'m');
  if($('trackText').textContent!==text)$('trackText').textContent=text;
  $('myBar').style.width=Math.min(100,run.x/track.goal*100)+'%';
  if(rival)$('theirBar').style.width=Math.min(100,rival.x/track.goal*100)+'%'
@@ -200,16 +200,16 @@ function pausePanel(){
  show('paused','PAUSED',pausedByMe);
  summary(run.coins+' this run');
  text(worlds[activeWorld].name+' · '+stageName(track.stage)+' · '+run.lives+' lives');
- if(!pausedByMe)text('Player 2 paused. Waiting for them to resume.');
+ if(!pausedByMe)text(remoteChoice.name+' paused. Waiting for them to resume.');
  swapSide();
  const a=row();btn('Exit',requestExit,'',a);
  if(pausedByMe)btn('Resume',()=>resumeGame(),'gold',a)
 }
 function raceOutcome(){
  if(!rival.result)return 'WAITING';
- if(run.result!==rival.result)return run.result==='finish'?'YOU WIN':'P2 WINS';
+ if(run.result!==rival.result)return run.result==='finish'?'YOU WIN':'YOU LOSE';
  const diff=run.result==='finish'?round((rival.elapsed-run.elapsed)*100):round(run.farthest-rival.farthest);
- return (diff||run.coins-rival.coins)>0?'YOU WIN':(diff||run.coins-rival.coins)<0?'P2 WINS':'TIE'
+ return (diff||run.coins-rival.coins)>0?'YOU WIN':(diff||run.coins-rival.coins)<0?'YOU LOSE':'TIE'
 }
 function results(){
  const won=run.result==='finish';
@@ -218,7 +218,7 @@ function results(){
  text('Collected '+run.coins+(bonus?'  +  '+bonus+' finish bonus':'')+'  ·  Best '+profile.best);
  if(rival){
   const result=p=>p.result==='finish'?p.elapsed.toFixed(2)+'s':Math.floor(p.farthest/10)+' m';
-  text('You  '+result(run)+'   ·   Player 2  '+(rival.result?result(rival):'Racing…'));
+  text(choice().name+' (you)  '+result(run)+'   ·   '+remoteChoice.name+'  '+(rival.result?result(rival):'Racing…'));
   if(!rival.result)text('Your race is over. Waiting for the other rider to finish.');
   else if(!link.host)text('The host can start a rematch.')
  }
@@ -229,94 +229,63 @@ function results(){
   if(won&&track.stage<2)btn('Next level',()=>pickLevel(track.stage+1,true),'gold',a)
  }else if(link.host&&rival.result)btn('Rematch',startRace,'gold',a)
 }
-function formField(title,initial=''){
- const l=element('label',content,title),input=element('textarea',l);
- input.value=initial;input.readOnly=!!initial;input.rows=2;input.spellcheck=false;
- input.autocapitalize='off';input.autocomplete='off';return input
+function pair(error='',code=''){
+ show('pair','2P RACE');
+ const field=(label,placeholder,value,max)=>{
+  const l=element('label',content,label),f=element('input',l);
+  f.placeholder=placeholder;f.value=value;f.maxLength=max;
+  f.autocomplete='off';f.spellcheck=false;return f
+ };
+ const name=field('Your name (optional)','Enter a nickname',profile.name,14);
+ const enter=host=>{profile.name=cleanName(name.value);save();connect(host,input.value)};
+ btn('Create Room',()=>enter(true),'gold');
+ element('div',content,'OR JOIN A FRIEND','divider');
+ const input=field('Room code','6 characters',code,6);
+ input.autocapitalize='characters';input.className='roomInput';
+ const join=btn('Join Room',()=>enter(false),'aqua');
+ input.oninput=()=>{
+  input.value=input.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  join.disabled=input.value.length!==6
+ };
+ input.oninput();
+ input.onkeydown=e=>{if(e.key==='Enter')join.click()};
+ if(error)element('p',content,error,'error');
+ text(document.body.dataset.lan?'Use the same Wi-Fi and laptop address.':'Open this game on both devices. Share the code within 5 minutes.')
 }
-function copyBox(title,value,share){
- const input=formField(title,value);
- const a=row();
- const copy=btn('Copy',async()=>{
-  try{await navigator.clipboard.writeText(value);copy.textContent='Copied!'}
-  catch{input.select();copy.textContent='Select & copy'}
- },'gold',a);
- if(navigator.share)btn('Share',async()=>{
-  try{await navigator.share(share?{url:value}:{text:value})}catch{}
- },'',a)
-}
-function connectionHint(){
- const tip=element('p',content,'','');tip.id='notice';
- clearTimeout(waitTimer);
- waitTimer=setTimeout(()=>{
-  if(link&&!link.ready&&tip.isConnected)tip.textContent='Still waiting? Check that both devices are on the same Wi-Fi and allow local network access. Guest networks may block connections.'
- },35000);
- btn('Start over',()=>{disconnect();pair()})
-}
-function pair(invite=''){
- show('pair','WI-FI RACE');
- if(document.body.dataset.lan)return laptopMenu();
- if(!window.RTCPeerConnection)return laptopHelp()
- text('Two players, one Wi-Fi network. Keep both game tabs open. Share pairing details only with your friend.');
- if(!invite){
-  text('Race to the flag. If both riders run out of lives, the longer distance wins.');
-  btn('Host race',()=>connect(true),'gold')
- }
- const field=formField('Join with an invite link',invite);
- field.readOnly=false;
- const join=btn('Join race',()=>connect(false,field.value),invite?'gold':'');
- field.oninput=()=>join.disabled=!field.value.trim();field.oninput();
- btn('Laptop mode',laptopHelp);
-}
-async function connect(host,invite){
- disconnect();show('pair','WI-FI RACE');text('Preparing your local connection…');
- let peer;
+async function connect(host,code){
+ disconnect();show('pair','2P RACE');
+ const msg=text(host?'Creating room…':'Joining room…');
+ const p=link=document.body.dataset.lan?new LaptopLink(host):new RoomLink(host);
+ p.onlost=()=>{if(link===p)lost()};
+ p.onmessage=m=>{if(link===p)received(m)};
+ p.onready=()=>{if(link===p){p.send({type:'player',...choice()});msg.textContent='Connecting…'}};
  try{
-  peer=link=new RaceLink(host);
-  peer.onlost=()=>{if(link===peer)lost()};
-  peer.onmessage=m=>{if(link===peer)received(m)};
-  peer.onready=()=>{
-   if(link!==peer)return;
-   clearTimeout(waitTimer);peer.send({type:'player',...choice()});lobby()
-  };
-  const code=await peer.code(invite);
-  if(peer!==link||peer.ready)return;
-  show('pair',host?'HOST RACE':'JOIN RACE');
-  if(host){
-   text('Send your friend this link. Keep this tab open and paste the reply they send back.');
-   copyBox('1. Invite link',location.origin+location.pathname+joinTag+code,true);
-   const ans=formField('2. Paste their reply code');
-   const go=btn('Connect',async()=>{
-    if(!ans.value.trim())return;
-    go.disabled=true;go.textContent='Connecting…';
-    try{
-     await peer.accept(ans.value);
-     if($('notice'))$('notice').textContent='Waiting for the second device…'
-    }catch{
-     if($('notice'))$('notice').textContent='Invalid reply. Paste the entire code from your friend.';
-     go.disabled=false;go.textContent='Connect'
-    }
-   },'gold')
-  }else{
-   text('Send this reply to the host. Leave this tab open and return here while the host connects.');
-   copyBox('Your reply code',code,false)
-  }
-  connectionHint()
- }catch(err){
-  if(peer!==link&&peer)return;
-  disconnect();show('pair','WI-FI RACE');
-  text(err.message==='No local connection'?'No local network address available. Allow local network access in your browser, or use laptop mode.':'Could not connect. Try a fresh invite and keep both tabs open. ('+err.name+')');
-  btn('Try again',()=>pair(),'gold');btn('Laptop mode',laptopHelp)
+  const id=await p.enter(code,choice());
+  if(link!==p||p.ready||!host)return;
+  msg.textContent='Share this room code';
+  element('strong',content,id,'code');
+  const copy=btn('Copy code',async()=>{
+   try{await navigator.clipboard.writeText(id);copy.textContent='Copied!'}
+   catch{copy.textContent='Select the code above'}
+  },'gold');
+  text('Waiting for your friend to join…')
+ }catch(e){
+  if(link!==p)return;
+  disconnect();pair(e.name==='AbortError'||e instanceof TypeError?'Check your connection and try again.':e.message,code)
  }
 }
 function lobby(){
- show('pair','CONNECTED');
- if(!remoteChoice){text('Waiting for the second rider…');return}
- text('You · '+rides[profile.ride].name+'   /   Player 2 · '+rides[remoteChoice.ride].name);
+ show('pair','RACE LOBBY');
+ for(const [me,player] of [[true,choice()],[false,remoteChoice]]){
+  const card=row('racer');
+  graphic(card,50,46,()=>person(25,43,player.rider,player.ride,false,false));
+  element('span',card,player.name+(me?' (you)':''));
+  element('small',card,rides[player.ride].name)
+ }
  if(link.host){
   text(worlds[profile.world].name+' · '+stageName(profile.stage===3?0:profile.stage));
   btn('Start race',startRace,'gold')
- }else text('Waiting for the host to start. Both players will race on the host’s course.')
+ }else text('Waiting for '+remoteChoice.name+' to start the race.')
 }
 $('play').onclick=()=>start();$('rider').onclick=riders;$('garage').onclick=()=>shop();$('worlds').onclick=()=>shop(true);
 $('duel').onclick=()=>pair();$('pause').onclick=()=>pauseGame();$('help').onclick=how;
@@ -333,7 +302,7 @@ function tap(e){
 screenCanvas.onpointerdown=tap;$('jump').onpointerdown=tap;
 $('jump').onclick=e=>{if(e.detail===0)press()};
 document.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='TEXTAREA')return;
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='INPUT')return;
  if(panel.open){
   if(page==='paused'&&pausedByMe&&['Space','KeyP'].includes(e.code)){e.preventDefault();if(!e.repeat)resumeGame()}
   return
@@ -360,38 +329,3 @@ graphic($('duel'),59,13,()=>{
 });
 graphic($('jump'),43,13,()=>{for(let j=0;j<5;j++)rect(5-j,2+j,1+j*2,2,ink);rect(4,6,3,5,ink);label('JUMP',29,3,ink,1,1,2)});
 resize();save();home();requestAnimationFrame(frame);
-if(location.hash.startsWith(joinTag)){
- const invite=location.hash.slice(joinTag.length);
- history.replaceState(null,'',location.pathname+location.search);pair(invite)
-}
-function laptopHelp(){
- show('pair','LAPTOP MODE');
- text('For networks that block direct pairing, host a room from a laptop on your Wi-Fi.');
- text('Download the project from GitHub and unzip it. With Node.js installed, run node lan.mjs in the game folder.');
- text('Open the local address printed in Terminal on both devices. Choose 2P Race and share the room code. The laptop must stay on.');
- const a=element('a',content,'Open game repository');
- a.href='https://github.com/anshu1104/Arcade-Game';a.target='_blank';a.rel='noopener';a.style.color='#7bf1ff';
- btn('Back',()=>pair())
-}
-function laptopMenu(){
- text('One player hosts the race. The other joins using the room code on this Wi-Fi network.');
- btn('Host race',()=>localRoom(true),'gold');
- const input=element('input',content);input.placeholder='Room code';input.maxLength=8;input.ariaLabel='Room code';
- btn('Join race',()=>localRoom(false,input.value.trim().toUpperCase()))
-}
-async function localRoom(host,code){
- show('pair','WI-FI RACE');
- const p=link=new LaptopLink(host);
- p.onlost=()=>{if(link===p)lost()};
- p.onmessage=m=>{if(link===p)received(m)};
- p.onready=()=>{if(link===p){p.send({type:'player',...choice()});lobby()}};
- try{
-  const id=await p.enter(code);
-  if(link!==p||p.ready)return;
-  text('Room code');element('strong',content,id,'code');
-  text('Waiting for the second player…')
- }catch(e){
-  if(link!==p)return;
-  disconnect();text(e.message);btn('Back',()=>pair())
- }
-}
