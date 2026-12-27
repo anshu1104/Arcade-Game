@@ -36,7 +36,7 @@ function wheel(x,y,r,color,moving){
  oval(x,y,1,1,'white')
 }
 function bike(n,moving){
- const color=rides[n].color,r=n===2?8:7;
+ const color=rides[n].color,r=n===2||n===5?8:7;
  if(n===3){
   for(let x of [-12,12]){
    box(x-9,-11,18,9,3,ink);box(x-7,-9,14,5,2,color);rect(x-6,-3,12,1,'#9bfcff');rect(x-3,-2,6,2,'#cfffff');
@@ -50,6 +50,27 @@ function bike(n,moving){
  box(1,-20,12,10,2,ink);box(2,-19,10,8,2,color);rect(4,-18,6,2,'#fffacf');
  rect(11,-16,4,4,ink);rect(12,-16,3,3,'#fff899');
  rect(-16,-16,5,3,ink);rect(-16,-15,4,1,'#ff6050');
+ if(n===4){
+  stroke(-18,-19,-6,-14,5,ink);stroke(-18,-19,-6,-14,3,color);
+  stroke(9,-21,20,-14,5,ink);stroke(9,-21,20,-14,3,color);
+  rect(15,-16,4,2,'#fffede');stroke(7,-17,4,-13,2,ink);stroke(6,-13,3,-10,2,ink)
+ }
+ if(n===5){
+  for(const side of [-1,1]){
+   box(side*13-7,-20,15,7,2,ink);rect(side*13-5,-19,11,2,color);
+   rect(side*13-4,-16,9,1,'#65faff')
+  }
+  box(-4,-14,10,8,2,ink);rect(-2,-13,6,3,'#8e54d8')
+ }
+ if(n===6){
+  for(let i=0;i<2;i++){
+   const y=-11-i*5;
+   box(-21,y-2,13,5,1,ink);rect(-20,y-1,9,2,'#c6cffe');
+   if(moving){const l=9+round(3*sin(T*28+i));rect(-21-l,y-1,l,3,'#ff722d');rect(-21-l/2,y,l/2,1,'#fff8af')}
+  }
+  stroke(8,-21,17,-14,6,ink);stroke(8,-21,17,-14,4,color);
+  rect(10,-17,7,2,'#fffebe');rect(1,-14,7,2,'#ffe33d')
+ }
  if(n===2){rect(10,-19,10,2,ink);rect(10,-19,9,1,color);rect(-19,-17,7,2,color)}
  if(n===3){stroke(-11,-14,-20,-21,4,ink);stroke(-11,-14,-20,-21,2,color)}
 }

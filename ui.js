@@ -63,8 +63,12 @@ function progress(){
  const msg=countdown>0?(rival?Math.ceil(countdown):'READY'):(run.hold?'TRY AGAIN  ♥ '+run.lives:run.elapsed<4?'TAP TWICE TO DOUBLE JUMP':'');
  $('message').classList.toggle('tip',msg==='TAP TWICE TO DOUBLE JUMP');
  if($('message').textContent!==String(msg))$('message').textContent=msg;
- let text=track.stage===3?'ENDLESS  '+Math.floor(run.x/10)+' m':track.stage+1+' / 3   '+worlds[activeWorld].name.toUpperCase();
- if(rival)text=choice().name+' '+Math.floor(run.x/10)+'m · '+remoteChoice.name+' '+(rival.result==='out'?'OUT':Math.floor(rival.x/10)+'m');
+ let text=track.stage===3?'ENDLESS  '+Math.floor(run.x/10)+' m':stageName(track.stage).toUpperCase()+'  ·  '+worlds[activeWorld].name.toUpperCase();
+ if(rival)text=choice().name+' (you) '+Math.floor(run.x/10)+'m · '+remoteChoice.name+' '+(rival.result==='out'?'OUT':Math.floor(rival.x/10)+'m');
+ const hint=run.checkpoint.launch&&run.x>=run.checkpoint.x+run.checkpoint.w-105&&run.x<run.checkpoint.x+run.checkpoint.w+55;
+ const goal=run.completed?'BONUS +100':run.mission.label.toUpperCase();
+ const status=hint?'DOUBLE JUMP!':(run.guard?'◆ ':'')+'×'+run.multiplier+'  ·  '+goal;
+ if($('streak').textContent!==status)$('streak').textContent=status;
  if($('trackText').textContent!==text)$('trackText').textContent=text;
  $('myBar').style.width=Math.min(100,run.x/track.goal*100)+'%';
  if(rival)$('theirBar').style.width=Math.min(100,rival.x/track.goal*100)+'%'
@@ -111,7 +115,7 @@ function riders(){
  },()=>person(26,42,i,profile.ride,false,false),54,46);
  btn('Done',dismiss,'gold')
 }
-const levelCosts=[0,5,10,0];
+const levelCosts=stages.map(s=>s.price);
 function pickLevel(i,afterRun=false){
  const select=()=>{
   profile.stage=i;save();
@@ -135,7 +139,7 @@ function shop(maps=false){
  const key=maps?'world':'ride',list=maps?worlds:rides,owned=maps?profile.maps:profile.bikes;
  show('shop',maps?'WORLDS':'GARAGE');
  summary(maps?'Select a course':'Run or ride');
- const grid=row('choices');
+ const grid=row('choices catalog');
  function choose(i){
   const item=list[i];
   function select(){
@@ -146,6 +150,7 @@ function shop(maps=false){
   if(owned.includes(i)){select();return}
   show('buy','UNLOCK');
   summary(item.name);
+  if(!maps)text(item.detail);
   const diff=item.price-profile.bank;
   text(diff>0?'Collect '+diff+' more coins to unlock '+item.name+'.':'Spend '+item.price+' coins to unlock '+item.name+' on this device?');
   const actions=row();
@@ -158,7 +163,7 @@ function shop(maps=false){
   },'gold',actions)
  }
  list.forEach((it,i)=>{
-  const info=!owned.includes(i)?'Unlock · '+it.price+' coins':profile[key]===i?'Selected':maps?'Open':it.detail;
+  const info=!owned.includes(i)?it.price.toLocaleString('en-US')+' coins':profile[key]===i?'Selected':maps?'Open':it.detail;
   choiceBtn(grid,it.name,info,profile[key]===i,()=>choose(i),()=>{
    if(!maps){person(32,43,profile.rider,i,false,false);return}
    const g=c.createLinearGradient(0,0,0,46);
@@ -171,22 +176,29 @@ function shop(maps=false){
    c.drawImage(island(56,122,i),16,1)
   },maps?96:64,46)
  });
+ const preview=element('div',grid,null,'equipped');
+ element('small',preview,maps?'COURSE':'EQUIPPED');
+ element('strong',preview,list[profile[key]].name);
+ element('span',preview,maps?['Base speed','Speed +3','Speed +6','Speed +9','Speed +12','Speed +15','Speed +18'][profile.world]:rides[profile.ride].detail);
  if(maps){
+  element('div',content,'SELECT LEVEL','divider');
   const levels=row('levels');
-  for(let i=0;i<4;i++){
+  for(const i of stageOrder){
    const b=btn(stageName(i),()=>pickLevel(i),profile.stage===i?'chosen':'',levels);
-   if(!profile.levels.includes(i))element('small',b,levelCosts[i]+' coins');
+   if(!profile.levels.includes(i))element('small',b,levelCosts[i].toLocaleString('en-US')+' coins');
    b.setAttribute('aria-pressed',profile.stage===i)
   }
-  text(profile.stage===3?'No finish line. Keep collecting coins.':['Easy · 11 crossings','Medium · 16 crossings','Hard · 22 crossings'][profile.stage]+' · Finish bonus +'+(5+3*profile.stage))
- }else text(rides[profile.ride].detail+' · Tap to jump in either mode.');
+  const stage=stages[profile.stage];
+  text(profile.stage===3?'Endless · How far can you go?':stage.difficulty+' · '+stage.count+' crossings · Finish +'+stage.bonus)
+ }
  btn('Done',dismiss,'gold')
 }
 function how(){
  show('help','HOW TO PLAY');
  text('Your rider moves automatically. Tap anywhere or press Space to jump. Jump again in midair to go farther.');
- text('Avoid spikes and gaps. You have three lives and restart from the last island. Reach the flag to finish.');
- text('Spend coins in Garage or Worlds. Your coins, unlocks and best score stay in this browser.');
+ text('Jump over spikes and spinning saws. At an X2 sign, jump at the edge and tap again near the top. Grab a blue shield to block one hit or fall.');
+ text('Chain 5 pickups for 2× coins and 12 for 3×. Keep collecting within 3 seconds. Pink gems pay 50 coins, and every third gem pays 150.');
+ text('The goal above the progress bar changes each run. Complete it for 100 extra coins. Spend coins in Garage or Worlds. Your coins, unlocks and best score stay in this browser.');
  if(!storageOK)text('Storage is unavailable. Progress will last only for this session.');
  text('P pauses. M toggles sound. Use the moon or sun to switch lighting.');
  swapSide();btn('Got it',dismiss,'gold')
@@ -215,7 +227,8 @@ function results(){
  const won=run.result==='finish';
  show('results',rival?raceOutcome():won?'LEVEL CLEAR':'GAME OVER');
  summary('Bank');
- text('Collected '+run.coins+(bonus?'  +  '+bonus+' finish bonus':'')+'  ·  Best '+profile.best);
+ text('Collected '+run.coins+'  ·  Gems '+run.gems+'  ·  Best '+profile.best);
+ text(run.mission.label+(run.completed?' ✓  +100 coins':'  ·  Challenge missed')+(bonus?'  ·  Finish +'+bonus:''));
  if(rival){
   const result=p=>p.result==='finish'?p.elapsed.toFixed(2)+'s':Math.floor(p.farthest/10)+' m';
   text(choice().name+' (you)  '+result(run)+'   ·   '+remoteChoice.name+'  '+(rival.result?result(rival):'Racing…'));
@@ -226,7 +239,7 @@ function results(){
  const a=row();btn('Home',requestExit,'',a);
  if(!rival){
   btn('Retry',()=>start(),'gold',a);
-  if(won&&track.stage<2)btn('Next level',()=>pickLevel(track.stage+1,true),'gold',a)
+  if(won&&track.stage!==5)btn('Next level',()=>pickLevel(stageOrder[stageOrder.indexOf(track.stage)+1],true),'gold',a)
  }else if(link.host&&rival.result)btn('Rematch',startRace,'gold',a)
 }
 function pair(error='',code=''){
