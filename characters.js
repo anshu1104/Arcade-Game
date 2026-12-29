@@ -74,8 +74,9 @@ function bike(n,moving){
  if(n===2){rect(10,-19,10,2,ink);rect(10,-19,9,1,color);rect(-19,-17,7,2,color)}
  if(n===3){stroke(-11,-14,-20,-21,4,ink);stroke(-11,-14,-20,-21,2,color)}
 }
-function person(x,y,who,ride,moving,air,v=0){
+function person(x,y,who,ride,moving,air,v=0,stuntAngle=0){
  c.save();c.translate(round(x),round(y));
+ if(stuntAngle){c.translate(0,ride?-22:-17);c.rotate(stuntAngle);c.translate(0,ride?22:17)}
  const color=who?'#f43e83':'#ff5232',accent=who?'#af2a7a':'#cc302c';
  const body=ride?-18:-12,phase=moving?sin(T*17):0;
  if(ride){c.rotate(air?Math.max(-.28,Math.min(.24,v*.0013)):0);bike(ride,moving)}

@@ -54,3 +54,25 @@ for(let i=0;i<24000;i++){
 }
 assert(!runner.result&&runner.checkpoint.id>75&&endless.platforms.length<20);
 console.log('Mission, shield and endless checks passed');
+
+// Every foot/bike selection can flip once in flight, without changing physics.
+for(let ride=0;ride<rides.length;ride++){
+ const events=[],a=new Run(course(0,0,123),ride,(e)=>events.push(e)),b=new Run(course(0,0,123),ride,()=>{});
+ assert.equal(a.stunt(),false);
+ a.jump();b.jump();a.step(dt);b.step(dt);
+ assert.equal(a.stunt(),true);assert.equal(a.stunt(),false);
+ for(let j=0;j<75;j++){
+  a.step(dt);b.step(dt);
+  assert.deepEqual([a.x,a.y,a.v,a.coins,a.ground],[b.x,b.y,b.v,b.coins,b.ground]);
+ }
+ assert(events.includes('stuntDone'));assert.equal(a.stunts,1);
+ for(let j=0;j<80&&!a.ground;j++)a.step(dt);
+ assert.equal(a.stuntTime,0);assert(!a.stuntUsed);
+}
+const deathEvents=[],fallRun=new Run(course(0,0,99),0,e=>deathEvents.push(e));
+fallRun.lives=1;fallRun.y=92;fallRun.hurt('fall');
+assert.equal(fallRun.result,'out');assert.equal(deathEvents.filter(e=>e==='fall').length,1);
+const shieldEvents=[],shieldFall=new Run(course(0,0,123),5,e=>shieldEvents.push(e));
+shieldFall.y=95;shieldFall.hurt('fall');
+assert.equal(shieldFall.lives,3);assert(shieldEvents.includes('fall'));assert(!shieldFall.guard);
+console.log('Stunt, fall and final-life sound event checks passed');

@@ -77,8 +77,16 @@ class Run{
   this.clean=0;this.chain=0;this.completed=false;
   this.guard=ride===5;this.streak=ride===4?5:0;this.window=4;this.gems=0;
   this.buffer=0;this.shield=0;this.elapsed=0;this.result='';this.farthest=0;
+  this.stuntTime=0;this.stuntUsed=false;this.stunts=0;
  }
  jump(){if(!this.hold&&!this.result)this.buffer=.15}
+ get canStunt(){return !this.ground&&!this.hold&&!this.result&&!this.stuntUsed&&this.jumps>0}
+ get stuntAngle(){return this.stuntTime>0?-2*Math.PI*(1-this.stuntTime/.36):0}
+ stunt(){
+  if(!this.canStunt)return false;
+  this.stuntUsed=true;this.stuntTime=.36;this.events('stunt');
+  return true
+ }
  get multiplier(){return this.streak>=12?3:this.streak>=5?2:1}
  checkMission(){
   if(this.completed||this[this.mission.key]<this.mission.target)return;
@@ -95,7 +103,8 @@ class Run{
   const value=gem?(this.gems%3===0?150:50):5*this.multiplier;
   this.coins+=value;this.events('coin',x,y,value);this.checkMission()
  }
- hurt(){
+ hurt(reason='crash'){
+  this.events(reason);this.stuntTime=0;this.stuntUsed=false;
   if(this.guard){
    this.guard=false;this.shield=1.25;this.events('save');
    if(this.y<=90)return;
@@ -113,6 +122,10 @@ class Run{
   this.elapsed+=dt;
   if(this.hold>0){this.hold=Math.max(0,this.hold-dt);return}
   const track=this.track,ride=rides[this.ride];
+  if(this.stuntTime>0){
+   this.stuntTime=Math.max(0,this.stuntTime-dt);
+   if(this.stuntTime===0){this.stunts++;this.events('stuntDone')}
+  }
   this.shield=Math.max(0,this.shield-dt);
   this.x+=dt*(speedAt(track.baseSpeed,this.checkpoint.id)+ride.speed);
   if((this.window-=dt)<=0)this.streak=this.chain=0;
@@ -137,7 +150,7 @@ class Run{
    if(dx>=-6&&dx<=p.w+6&&this.v>=0&&prev<=p.y+.001&&this.y>=p.y){
     if(this.v>50)this.events('land');
     if(p.id>this.checkpoint.id){this.clean++;this.checkMission()}
-    this.y=p.y;this.v=0;this.ground=true;this.jumps=0;this.checkpoint=p
+    this.y=p.y;this.v=0;this.ground=true;this.jumps=0;this.checkpoint=p;this.stuntTime=0;this.stuntUsed=false
    }
    if(!this.shield&&p.spikes.some(s=>Math.abs(dx-s)<9&&this.y>p.y-10&&this.y<=p.y+15))return this.hurt();
    if(!this.shield&&p.saw&&Math.abs(dx-p.w/2-sawOffset(p,this.elapsed))<12&&this.y>p.y-17&&this.y<=p.y+12)return this.hurt();
@@ -147,7 +160,7 @@ class Run{
      this.collect(o,p.x+o.x,p.y-o.y)
    }
   }
-  if(this.y>90)return this.hurt();
+  if(this.y>90)return this.hurt('fall');
   if(this.x>=track.goal&&this.checkpoint.finish)this.result='finish';
   if(this.x>track.goal+65&&this.y<30)this.result='finish'
  }

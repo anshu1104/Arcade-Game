@@ -10,11 +10,12 @@ Run or ride across floating islands. Collect coins, jump over spikes and reach t
 | --- | --- | --- |
 | Jump | Tap the game or Jump | Space, Up or W |
 | Double jump | Tap again in midair | Press jump again |
+| Air stunt | STUNT (opposite Jump) | F |
 | Pause or resume | Pause or Resume | P or Escape |
 | Sound | Speaker | M |
 | Switch between day and night | Sun or moon | Select the sun or moon button |
 
-Move the Jump button to the left or right in Help or Pause. Select a male or female character in Rider.
+Move Jump to the left or right in Help or Pause; STUNT switches to the opposite side. While airborne after jumping, perform one flip per jump (backflip when riding). A stunt is visual only and does not change jump physics or award coins. A missed landing plays a descending fall sound; an obstacle collision plays a separate crash sound. Both honor mute. Select a male or female character in Rider.
 
 ## Challenges and rewards
 
@@ -56,7 +57,21 @@ Each course speeds up as you advance. Watch for spinning saws and pairs of spike
 | 5 | 35 | 9,500 | 460 |
 | Endless | Unlimited | Free | — |
 
-Unlocking a level opens it in all your unlocked worlds. Coins, purchases, nickname, settings and best score stay in this browser on this device. Previous purchases remain unlocked. Clearing site data resets progress. A local laptop address and the hosted game have separate saves.
+Unlocking a level opens it in all your unlocked worlds. Guest coins, purchases, nickname, settings and best score stay in this browser. Google account progress can be restored on other devices once cloud save is configured. Previous purchases remain unlocked. Clearing site data resets guest progress. A local laptop address and the hosted game have separate guest saves.
+
+## Google login and cloud save
+
+The Google sign-in button uses Firebase Authentication and Cloud Firestore. The game works as a guest even when Firebase is not configured or is unavailable. New accounts copy the existing device guest progress on first sign-in; existing accounts load their own coin balance, level selection, unlocked items, best score and settings. Account and guest caches remain separate. During play, changes are saved locally immediately and synced in batches. Do not clear browser data or close the tab before pending progress syncs. If concurrent devices change the same account, the Account panel shows both versions and lets the user explicitly choose one; the game never adds two wallets together. Sign-out restores guest data without overwriting the account.
+
+### One-time production configuration (Firebase + Vercel)
+
+1. In [Firebase Console](https://console.firebase.google.com/), create or select a project, and register a Web app in Project settings. Copy only the Firebase **web configuration object** (apiKey, authDomain, projectId, appId, etc.). Do not use service-account credentials.
+2. Under Authentication, enable the Google provider and choose the project support email. Under Authentication settings, authorize the actual game domain `arcade-game-uni.vercel.app`. Authorize additional preview domains only if needed.
+3. Create the default Cloud Firestore database and deploy the repository's **firestore.rules** (copy into Firestore → Rules and publish, or run `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID` from this repository with Firebase CLI). Never use open test-mode rules. Each authenticated Google user may only access their own `players/{uid}` save.
+4. In the Vercel project settings, add `FIREBASE_WEB_CONFIG` with the Web app configuration as a JSON object and redeploy. The endpoint returns only allowed public configuration fields. Never include OAuth secrets or private keys. No Firestore or Auth service-account secret belongs in the client.
+5. Test by signing in, collecting coins, waiting for "Synced", signing out, and signing in on a second device. Verify balances and unlocked levels match. Try a separate account and confirm it cannot see another user's progress.
+
+Firebase setup is required before cloud login works. Google popup sign-in requires internet and can be blocked by mobile/in-app browsers; use a normal browser and allow popups for the game. LAN mode remains guest-only. The original arcade uses client-side gameplay and is not an anti-cheat system: user-owned progress is private, but a determined player can manipulate their own score. Cloud sync is not a server-authoritative leaderboard.
 
 ## Two-player races
 
@@ -88,6 +103,8 @@ The hosted site is plain HTML, CSS and JavaScript. Deploy the repository root on
 - `game.js` coordinates rendering, saved progress and race state.
 - `ui.js` and `style.css` provide the controls and menus.
 - `race.js` connects the two players through `api/room.mjs` and `room-service.mjs` on Vercel. `lan.mjs` provides the optional room server.
-- `jump.wav` and `coin.wav` are the sound effects.
+- `profile.js` normalizes old and new saves; `cloud-save.js` manages Google login, device cache, and Firestore sync.
+- `api/firebase-config.mjs` exposes allowlisted public Firebase browser config; `firestore.rules` protects account data.
+- `jump.wav`, `coin.wav`, `fall.wav`, `crash.wav`, and `stunt.wav` are the sound effects.
 
 Run `npm test` with Node.js to check gameplay, unlock prices, room behavior and 3,675 simulated runs across all five finite levels, seven environments and seven travel options.

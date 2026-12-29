@@ -167,3 +167,15 @@ textarea,input{font:16px monospace;color:#fff;user-select:text;-webkit-user-sele
  .catalog .choice canvas{height:35px}
  #panel:has(.catalog) #contents{gap:8px}
 }
+
+/* Air trick control lives opposite Jump, with identical touch reach. */
+#stunt{position:absolute;bottom:max(6dvh,calc(env(safe-area-inset-bottom) + 18px));left:max(6vw,env(safe-area-inset-left));width:clamp(96px,22vmin,145px);height:clamp(66px,14vmin,87px);touch-action:manipulation;font:900 clamp(14px,2.8vmin,21px) monospace;gap:5px;flex-direction:column}
+#stunt.left{left:auto;right:max(6vw,env(safe-area-inset-right))}
+#stunt span{font-size:11px;opacity:.8}
+#stunt:disabled{opacity:.5;filter:saturate(.5)}
+@media(max-height:500px){#stunt{height:50px;bottom:13px;flex-direction:row}}
+
+.accountButton{position:absolute;left:50%;transform:translateX(-50%);top:calc(45% + clamp(32px,5.9dvh,48px));font:700 clamp(12px,2.25vmin,15px) system-ui,sans-serif;height:36px;max-width:90%;width:max-content;padding:0 15px;background:#294d70;border-color:#262143;box-shadow:inset 0 2px #78a7be,inset 0 -3px #223e5e,0 3px var(--ink)}
+.accountButton:active:not(:disabled){transform:translate(-50%,2px)}
+@media(max-aspect-ratio:4/5){.accountButton{top:calc(41% + clamp(32px,5.9dvh,48px))}}
+@media(max-height:500px){.accountButton{top:calc(46% + 27px);height:29px;font-size:12px}}

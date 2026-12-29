@@ -54,12 +54,14 @@ function syncUI(){
  hud();icons();
  $('menu').hidden=mode!=='title';$('inRun').hidden=mode!=='playing';
  $('help').hidden=mode!=='title';$('pause').hidden=mode!=='playing';
- $('jump').classList.toggle('left',profile.left);
+ $('jump').classList.toggle('left',profile.left);$('stunt').classList.toggle('left',profile.left);
  $('theirBar').hidden=!rival;$('bar').hidden=!Number.isFinite(track.goal);
  if(mode==='title')nav();else progress();
  draw()
 }
 function progress(){
+ const stunt=$('stunt'),ready=countdown<=0&&run.canStunt;
+ if(stunt.disabled===ready)stunt.disabled=!ready;
  const msg=countdown>0?(rival?Math.ceil(countdown):'READY'):(run.hold?'TRY AGAIN  ♥ '+run.lives:run.elapsed<4?'TAP TWICE TO DOUBLE JUMP':'');
  $('message').classList.toggle('tip',msg==='TAP TWICE TO DOUBLE JUMP');
  if($('message').textContent!==String(msg))$('message').textContent=msg;
@@ -74,7 +76,7 @@ function progress(){
  if(rival)$('theirBar').style.width=Math.min(100,rival.x/track.goal*100)+'%'
 }
 function dismiss(){
- if(panel.open)panel.close();page='';content.replaceChildren()
+ if(panel.open)panel.close();page='';content.replaceChildren();window.cloud?.resume()
 }
 function note(msg){
  $('toast').textContent=msg;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('toast').textContent='',4200)
@@ -152,7 +154,7 @@ function shop(maps=false){
   summary(item.name);
   if(!maps)text(item.detail);
   const diff=item.price-profile.bank;
-  text(diff>0?'Collect '+diff+' more coins to unlock '+item.name+'.':'Spend '+item.price+' coins to unlock '+item.name+' on this device?');
+  text(diff>0?'Collect '+diff+' more coins to unlock '+item.name+'.':'Spend '+item.price+' coins to unlock '+item.name+'?');
   const actions=row();
   btn('Back',()=>shop(maps),'',actions);
   if(diff<=0)btn('Unlock',()=>{
@@ -196,16 +198,57 @@ function shop(maps=false){
 function how(){
  show('help','HOW TO PLAY');
  text('Your rider moves automatically. Tap anywhere or press Space to jump. Jump again in midair to go farther.');
+ text('While in the air, tap STUNT or press F to do a flip on foot or a backflip with a bike. One stunt per jump; it does not change your jump distance.');
  text('Jump over spikes and spinning saws. At an X2 sign, jump at the edge and tap again near the top. Grab a blue shield to block one hit or fall.');
  text('Chain 5 pickups for 2× coins and 12 for 3×. Keep collecting within 3 seconds. Pink gems pay 50 coins, and every third gem pays 150.');
- text('The goal above the progress bar changes each run. Complete it for 100 extra coins. Spend coins in Garage or Worlds. Your coins, unlocks and best score stay in this browser.');
+ text('The goal above the progress bar changes each run. Complete it for 100 extra coins. Spend coins in Garage or Worlds. Sign in with Google from the Account menu to save coins, unlocks and your selected level across devices. Guest progress stays in this browser.');
  if(!storageOK)text('Storage is unavailable. Progress will last only for this session.');
  text('P pauses. M toggles sound. Use the moon or sun to switch lighting.');
  swapSide();btn('Got it',dismiss,'gold')
 }
+function accountPanel(){
+ const a=cloud.active,u=cloud.user;
+ show('account','ACCOUNT');
+ if(a){
+  text(u?.displayName||'Google account');
+  if(u?.email)text(u.email);
+  summary('Saved progress');
+  text('Level: '+stageName(profile.stage)+' · '+profile.levels.length+' levels unlocked · Best '+profile.best);
+  if(a.conflict){
+   const remote=a.conflict.remote?.profile;
+   text('Progress changed on another device. Review before replacing either save.');
+   text('This device: '+profile.bank+' coins · '+stageName(profile.stage)+' · '+profile.levels.length+' unlocked levels');
+   text(remote?'Cloud: '+remote.bank+' coins · '+stageName(remote.stage)+' · '+remote.levels.length+' unlocked levels':'No current cloud copy.');
+   const b=row();
+   btn('Use cloud copy',()=>{if(confirm('Replace this device account progress with the cloud copy?'))cloud.choose(true)},'',b);
+   btn('Keep this device',()=>{if(confirm('Replace the cloud progress with this device copy?'))cloud.choose(false)},'gold',b);
+  }else{
+   text(a.dirty?(cloud.message||'Saving progress to your Google account…'):'Progress synced. Sign in with this Google account on another device to continue.');
+   if(a.dirty)btn('Sync now',()=>cloud.retry(),'aqua');
+  }
+  if(!storageOK)text('Browser storage is unavailable. Keep this tab open until synced.');
+  const b=btn('Sign out',()=>cloud.signOut());b.disabled=cloud.busy;
+ }else if(cloud.status==='checking'){
+  text('Checking cloud save availability…');
+ }else if(cloud.status==='ready'){
+  if(u){
+   text(cloud.message||'Loading your Google account…');
+   const b=btn('Retry account load',()=>cloud.retry(),'gold');b.disabled=cloud.busy;
+   btn('Sign out',()=>cloud.signOut()).disabled=cloud.busy;
+  }else{
+   text('Save your coins, unlocked bikes, worlds, and levels with Google. A new account copies this device’s guest progress; returning players load their own cloud save.');
+   if(cloud.message)text(cloud.message);
+   btn('Sign in with Google',()=>cloud.signIn(),'gold').disabled=cloud.busy||!cloud.observerReady;
+  }
+ }else{
+  text('Google sign-in is not configured or is unavailable on this connection. You can keep playing as a guest; your progress stays on this device.');
+ }
+ if(!a)text('Guest save · '+profile.bank+' coins · '+stageName(profile.stage));
+ btn('Back to game',dismiss);
+}
 function swapSide(){
  const b=btn('Jump button · '+(profile.left?'Left':'Right'),()=>{
-  profile.left=!profile.left;save();$('jump').classList.toggle('left',profile.left);b.textContent='Jump button · '+(profile.left?'Left':'Right')
+  profile.left=!profile.left;save();$('jump').classList.toggle('left',profile.left);$('stunt').classList.toggle('left',profile.left);b.textContent='Jump button · '+(profile.left?'Left':'Right')
  })
 }
 function pausePanel(){
@@ -227,7 +270,7 @@ function results(){
  const won=run.result==='finish';
  show('results',rival?raceOutcome():won?'LEVEL CLEAR':'GAME OVER');
  summary('Bank');
- text('Collected '+run.coins+'  ·  Gems '+run.gems+'  ·  Best '+profile.best);
+ text('Collected '+run.coins+'  ·  Gems '+run.gems+'  ·  Stunts '+run.stunts+'  ·  Best '+profile.best);
  text(run.mission.label+(run.completed?' ✓  +100 coins':'  ·  Challenge missed')+(bonus?'  ·  Finish +'+bonus:''));
  if(rival){
   const result=p=>p.result==='finish'?p.elapsed.toFixed(2)+'s':Math.floor(p.farthest/10)+' m';
@@ -301,17 +344,21 @@ function lobby(){
  }else text('Waiting for '+remoteChoice.name+' to start the race.')
 }
 $('play').onclick=()=>start();$('rider').onclick=riders;$('garage').onclick=()=>shop();$('worlds').onclick=()=>shop(true);
+$('account').onclick=accountPanel;
 $('duel').onclick=()=>pair();$('pause').onclick=()=>pauseGame();$('help').onclick=how;
 $('theme').onclick=()=>{profile.night=!profile.night;save();scene();syncUI()};
 $('sound').onclick=()=>{
  profile.muted=!profile.muted;save();
- if(profile.muted)Object.values(audio).forEach(s=>s.pause());else effect('coin');icons()
+ if(profile.muted){Object.values(audio).forEach(s=>s.pause());fxContext?.suspend().catch(()=>{})}else{unlockEffects();effect('coin')}icons()
 };
 function tap(e){
  if(e.button!==0||!e.isPrimary||mode!=='playing')return;
  e.preventDefault();press();
  $('jump').classList.add('down');setTimeout(()=>$('jump').classList.remove('down'),100)
 }
+document.addEventListener('pointerdown',()=>{if(!profile.muted)unlockEffects()},{capture:true});
+document.addEventListener('keydown',()=>{if(!profile.muted)unlockEffects()},{capture:true});
+$('stunt').onclick=()=>doStunt();
 screenCanvas.onpointerdown=tap;$('jump').onpointerdown=tap;
 $('jump').onclick=e=>{if(e.detail===0)press()};
 document.addEventListener('keydown',e=>{
@@ -320,10 +367,11 @@ document.addEventListener('keydown',e=>{
   if(page==='paused'&&pausedByMe&&['Space','KeyP'].includes(e.code)){e.preventDefault();if(!e.repeat)resumeGame()}
   return
  }
- if(!['Space','ArrowUp','KeyW','Enter','KeyP','Escape','KeyM'].includes(e.code))return;
+ if(!['Space','ArrowUp','KeyW','Enter','KeyP','Escape','KeyM','KeyF'].includes(e.code))return;
  if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
  e.preventDefault();if(e.repeat)return;
- if(e.code==='KeyM')$('sound').click();
+ if(e.code==='KeyF')doStunt();
+ else if(e.code==='KeyM')$('sound').click();
  else if(e.code==='KeyP'||e.code==='Escape')pauseGame();
  else press()
 });
@@ -341,4 +389,4 @@ graphic($('duel'),59,13,()=>{
  label('2P RACE',39,3,'white')
 });
 graphic($('jump'),43,13,()=>{for(let j=0;j<5;j++)rect(5-j,2+j,1+j*2,2,ink);rect(4,6,3,5,ink);label('JUMP',29,3,ink,1,1,2)});
-resize();save();home();requestAnimationFrame(frame);
+resize();save();home();requestAnimationFrame(frame);cloud.init();

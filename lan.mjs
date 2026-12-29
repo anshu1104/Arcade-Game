@@ -5,7 +5,7 @@ import {networkInterfaces} from 'node:os';
 import {randomBytes} from 'node:crypto';
 const types={html:'text/html',js:'text/javascript',css:'text/css',wav:'audio/wav'};
 const assets=new Map();
-for(const f of ['index.html','game.js','style.css','art.js','characters.js','race.js','course.js','ui.js','coin.wav','jump.wav']){
+for(const f of ['index.html','game.js','style.css','art.js','characters.js','race.js','course.js','profile.js','cloud-save.js','ui.js','coin.wav','jump.wav','fall.wav','crash.wav','stunt.wav']){
  const data=await readFile(new URL(f,import.meta.url));
  assets.set('/'+f,[types[f.split('.').pop()],f==='index.html'?data.toString().replace('<body>','<body data-lan="true">'):data])
 }

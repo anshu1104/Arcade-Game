@@ -1,32 +1,28 @@
 'use strict';
-function loadProfile(){
- let saved={},best=0,muted=false;
- try{
-  best=Number(localStorage.cloudHopBest)||0;muted=localStorage.cloudHopMuted==='1';
-  saved=JSON.parse(localStorage.getItem('cloudHopV2'))||{}
- }catch{}
- const owns=(key,base,options)=>[...new Set(base.concat(Array.isArray(saved[key])?saved[key].filter(k=>Number.isInteger(k)&&options[k]):[]))];
- const bikes=owns('bikes',[0,1],rides),maps=owns('maps',[0],worlds),levels=owns('levels',[0,3],stages);
- return {name:cleanName(saved.name),best:Math.max(best,Number(saved.best)||0),bank:Math.max(0,Math.floor(saved.bank)||0),
-  rider:saved.rider===1?1:0,bikes,maps,ride:bikes.includes(saved.ride)?saved.ride:0,
-  world:maps.includes(saved.world)?saved.world:0,levels,stage:levels.includes(saved.stage)?saved.stage:0,
-  left:!!saved.left,night:!!saved.night,muted:saved.muted??muted}
-}
 const profile=loadProfile();
 let mode='title',activeWorld=profile.world,run,track,particles=[],popups=[],clock=0,frameTime=0,countdown=0;
 let link=null,rival=null,remoteChoice=null,roundId=0,nextSync=0,pausedByMe=false,bonus=0,lastMission=-1;
 let storageOK=true;
 function save(){
- try{localStorage.setItem('cloudHopV2',JSON.stringify(profile));storageOK=true}
+ if(window.cloud?.persist())return;
+ try{localStorage.setItem(GUEST_KEY,JSON.stringify(normalizeProfile(profile)));storageOK=true}
  catch{storageOK=false}
 }
-const audio={jump:new Audio('jump.wav'),coin:new Audio('coin.wav')};
+const audio={jump:new Audio('jump.wav'),coin:new Audio('coin.wav'),fall:new Audio('fall.wav'),crash:new Audio('crash.wav'),stunt:new Audio('stunt.wav')};
+let fxContext,fxBuffers={};
+function unlockEffects(){
+ if(!fxContext){
+  const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;
+  try{fxContext=new Context();for(const key of ['fall','crash','stunt'])fetch(key+'.wav').then(r=>r.arrayBuffer()).then(b=>fxContext.decodeAudioData(b)).then(b=>fxBuffers[key]=b).catch(()=>{})}catch{}
+ }
+ if(fxContext?.state==='suspended')fxContext.resume().catch(()=>{})
+}
 function effect(key){
  if(profile.muted)return;
+ if(fxBuffers[key]&&fxContext?.state==='running'){const source=fxContext.createBufferSource(),gain=fxContext.createGain();source.buffer=fxBuffers[key];gain.gain.value=.55;source.connect(gain).connect(fxContext.destination);source.start();return}
  let s=audio[key];s.volume=.48;s.currentTime=0;s.play().catch(()=>{})
 }
 function stageName(s){return stages[s].name}
-function cleanName(s){return typeof s==='string'?s.replace(/[^\p{L}\p{N}\p{M} _-]/gu,'').trim().slice(0,14):''}
 function choice(){return {name:profile.name||(link?.host?'Host':'Guest'),rider:profile.rider,ride:profile.ride}}
 function scene(){
  scenery();
@@ -39,7 +35,7 @@ function scene(){
 function home(){
  disconnect();mode='title';countdown=0;popups=[];particles=[];travel=0;activeWorld=profile.world;
  track=course(activeWorld,profile.stage,342);run=new Run(track,profile.ride,eventFx);
- scene();dismiss();syncUI()
+ scene();dismiss();syncUI();window.cloud?.resume()
 }
 function nextSeed(){
  let seed=Math.floor(Math.random()*1e8);
@@ -47,6 +43,7 @@ function nextSeed(){
  lastMission=seed%3;return seed
 }
 function start(settings){
+ if(mode==='title'&&window.cloud?.busy)return;
  clock=0;
  const multi=!!settings;
  activeWorld=multi?settings.world:profile.world;
@@ -65,6 +62,9 @@ function press(){
  if(mode==='playing'&&countdown<=0)run.jump();
  else if(mode==='title')start()
 }
+function doStunt(){
+ if(!$('panel').open&&mode==='playing'&&countdown<=0)run.stunt()
+}
 function pauseGame(fromPeer=false){
  if(mode!=='playing')return;
  if(rival?.result)fromPeer=false;
@@ -78,6 +78,9 @@ function resumeGame(fromPeer=false){
  mode='playing';countdown=Math.max(1.4,countdown);dismiss();syncUI()
 }
 function eventFx(type,x=run.x,y=run.y,value){
+ if(type==='fall'||type==='crash'){effect(type);navigator.vibrate?.(type==='fall'?65:32);return}
+ if(type==='stunt'){effect('stunt');return}
+ if(type==='stuntDone'){popups.push({text:profile.ride?'BACKFLIP':'FLIP',x:run.x+21,y:Math.max(-115,run.y-55),life:.8});return}
  if(type==='mission'){
   profile.bank+=100;save();effect('coin');
   popups.push({text:'+100',x:run.x+35,y:Math.max(-120,run.y-77),life:1.2});return
@@ -96,12 +99,12 @@ function eventFx(type,x=run.x,y=run.y,value){
 function finish(){
  if(mode!=='playing')return;
  if(run.result==='finish'){bonus=stages[track.stage].bonus;profile.bank+=bonus;save()}
- mode='over';sendState();syncUI();results()
+ mode='over';sendState();syncUI();results();window.cloud?.flush()
 }
 function sendState(){
  if(!rival||!link?.ready)return;
  const {x,y,coins,lives,ground,elapsed,farthest,result}=run;
- link.send({type:'state',roundId,state:{x,y,coins,lives,ground,elapsed,farthest,result}})
+ link.send({type:'state',roundId,state:{x,y,coins,lives,ground,elapsed,farthest,result,stuntAngle:run.stuntAngle}})
 }
 function disconnect(){
  link?.close();link=null;rival=remoteChoice=null;roundId=0
@@ -134,6 +137,7 @@ function received(m){
   const s=m.state;
   if(!s||![s.x,s.y,s.coins,s.lives,s.elapsed,s.farthest].every(Number.isFinite)
    ||!['','out','finish'].includes(s.result)||s.x<0||s.x>track.goal+300||Math.abs(s.y)>200||s.coins<0||s.coins>100000||s.lives<0||s.lives>3)return;
+  s.stuntAngle=Number.isFinite(s.stuntAngle)&&Math.abs(s.stuntAngle)<=2*Math.PI?s.stuntAngle:0;
   const ended=!rival.result&&s.result;
   s.viewX=Math.abs(s.x-rival.x)>95?s.x:rival.viewX??rival.x;
   s.viewY=rival.viewY??rival.y;
@@ -179,7 +183,7 @@ function draw(){
  if(rival&&!rival.result){
   const rx=cx(rival.viewX??rival.x),ry=base+(rival.viewY??rival.y);
   c.globalAlpha=.57;
-  person(rx,ry,remoteChoice.rider,remoteChoice.ride,true,!rival.ground);c.globalAlpha=1;
+  person(rx,ry,remoteChoice.rider,remoteChoice.ride,true,!rival.ground,0,rival.stuntAngle||0);c.globalAlpha=1;
   c.save();c.font='bold 9px sans-serif';c.textAlign='center';
   const name=remoteChoice.name,w=Math.min(79,c.measureText(name).width+8);
   box(rx-w/2,ry-58,w,13,2,ink);c.fillStyle='#6ff5ff';c.fillText(name,rx,ry-48,72);c.restore()
@@ -194,7 +198,7 @@ function draw(){
   }
  }
  if(run.shield>0&&sin(T*26)>0)c.globalAlpha=.56;
- person(ax,base+run.y,profile.rider,profile.ride,running&&!run.hold,!run.ground,run.v);
+ person(ax,base+run.y,profile.rider,profile.ride,running&&!run.hold,!run.ground,run.v,run.stuntAngle);
  c.globalAlpha=1;
  for(const f of particles)rect(cx(f.x),base+f.y,2,2,f.col);
  for(const f of popups){

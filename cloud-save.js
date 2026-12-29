@@ -1,0 +1,157 @@
+'use strict';
+// Google authentication & per-account save. Guest storage remains separate.
+window.cloud=(()=>{
+ const SDK='https://www.gstatic.com/firebasejs/13.5.1/';
+ let auth,db,A,F,active=null,pending,hasPending=false,timer,flight=null;
+ let status='checking',message='',busy=false,observerReady=false;
+ const snapshot=()=>normalizeProfile(profile);
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const safe=()=>mode==='title'&&!link&&(!$('panel').open||page==='account');
+ function render(){
+  const button=$('account');
+  if(!button)return;
+  button.textContent=active?'Account · '+(active.conflict?'Review save':active.dirty?'Saving…':'Synced'):status==='ready'?'Sign in with Google':'Account';
+  if(active?.dirty&&message&&!active.conflict)button.textContent='Account · Local save';
+  if(busy)button.textContent='Connecting…';
+  for(const id of ['play','duel','rider','garage','worlds'])$(id).disabled=busy;
+  button.disabled=busy;
+  if(page==='account'&&$('panel').open)accountPanel()
+ }
+ function cache(){
+  if(!active)return;
+  try{localStorage.setItem(ACCOUNT_PREFIX+active.uid,JSON.stringify({profile:snapshot(),revision:active.revision,dirty:active.dirty}));storageOK=true}
+  catch{storageOK=false}
+ }
+ function schedule(){
+  if(timer||flight||!active||active.conflict)return;
+  timer=setTimeout(()=>{timer=null;flush()},4000)
+ }
+ function persist(){
+  if(!active)return false;
+  active.dirty=true;cache();schedule();render();return true
+ }
+ function currentRef(uid){return F.doc(db,'players',uid)}
+ function readRemote(snap){
+  if(!snap.exists())return null;
+  const data=snap.data();
+  if(!Number.isSafeInteger(data.revision)||data.revision<1||!data.profile)throw Error('Invalid cloud save');
+  return {revision:data.revision,profile:normalizeProfile(data.profile),writeId:data.writeId}
+ }
+ function clearSchedule(){clearTimeout(timer);timer=null}
+ async function flush(){
+  clearSchedule();
+  if(flight)return flight;
+  if(!active||!active.dirty||active.conflict||!auth||auth.currentUser?.uid!==active.uid)return false;
+  const account=active,version=account.revision,wanted=snapshot();
+  const writeId=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);
+  message='';
+  const ref=currentRef(account.uid);
+  flight=(async()=>{
+   try{
+    const result=await F.runTransaction(db,async tx=>{
+     const remote=readRemote(await tx.get(ref));
+     if((remote?.revision||0)!==version)return {conflict:true,remote};
+     tx.set(ref,{revision:version+1,profile:wanted,writeId,updatedAt:F.serverTimestamp()});
+     return {revision:version+1}
+    });
+    if(active!==account)return false;
+    if(result.conflict){
+     // A retry after an ambiguous network result can be recognized by its
+     // identical snapshot; otherwise let the player choose, never overwrite.
+     if(result.remote&&same(result.remote.profile,wanted)){
+      account.revision=result.remote.revision;
+      account.dirty=!same(snapshot(),wanted)
+     }else{account.conflict={remote:result.remote};message='Another device changed your save. Review both copies.'}
+    }else{
+     account.revision=result.revision;account.dirty=!same(snapshot(),wanted)
+    }
+    cache();return !account.dirty&&!account.conflict
+   }catch{
+    if(active===account){cache();message=storageOK?'Cloud unavailable. Progress is saved on this device.':'Cloud and browser storage are unavailable. Keep this tab open.'}
+    return false
+   }finally{
+    flight=null;
+    if(active===account&&active.dirty&&!active.conflict&&!message)schedule();
+    render()
+   }
+  })();
+  render();return flight
+ }
+ async function activate(user){
+  if(active?.uid===user?.uid){render();return}
+  if(!user&&!active){render();return}
+  busy=true;message='';render();
+  clearSchedule();
+  if(active)cache();
+  if(flight)await flight;
+  if(auth.currentUser?.uid!==user?.uid){busy=false;resume();render();return}
+  if(!user){
+   active=null;Object.assign(profile,loadProfile());busy=false;home();render();note('Signed out. Guest progress restored.');return
+  }
+  const cached=accountCache(user.uid);
+  let remote;
+  try{remote=readRemote(await F.getDocFromServer(currentRef(user.uid)))}
+  catch{
+   if(auth.currentUser?.uid!==user.uid){busy=false;resume();render();return}
+   if(!cached){
+    active=null;Object.assign(profile,loadProfile());busy=false;message='Signed in, but cloud progress could not be loaded. Retry before playing on this account.';home();render();accountPanel();return
+   }
+   remote=undefined;message='Offline. Using this account’s saved device copy.'
+  }
+  if(auth.currentUser?.uid!==user.uid){busy=false;resume();render();return}
+  const selected=remote===undefined?{...cached,dirty:true,conflict:null}:pickAccountProgress(remote,cached,loadProfile());
+  active={uid:user.uid,revision:selected.revision,dirty:selected.dirty,conflict:selected.conflict};
+  Object.assign(profile,selected.profile);
+  busy=false;cache();home();render();
+  if(active.conflict){message='Another device changed your save. Choose which copy to keep.';render();accountPanel()}
+  else{if(active.dirty&&remote!==undefined)schedule();note(remote===null&&!cached?'Google account linked. Guest progress copied.':'Google account loaded.')}
+ }
+ function resume(){
+  if(!hasPending||busy||!safe())return;
+  const user=pending;hasPending=false;
+  queueMicrotask(()=>{if(safe()&&!busy)activate(user);else{pending=user;hasPending=true}})
+ }
+ function queueUser(user){pending=user;hasPending=true;resume()}
+ async function init(){
+  if(document.body.dataset.lan||!window.isSecureContext){status='unconfigured';render();return}
+  try{
+   const response=await fetch('/api/firebase-config',{signal:AbortSignal.timeout(5500),cache:'no-store'});
+   if(!response.ok){status='unconfigured';render();return}
+   const config=await response.json();
+   if(!['apiKey','authDomain','projectId','appId'].every(k=>typeof config[k]==='string'&&config[k]))throw Error('Missing Firebase configuration');
+   const [app,authLib,firestoreLib]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
+   A=authLib;F=firestoreLib;
+   const firebase=app.initializeApp(config);auth=A.getAuth(firebase);db=F.getFirestore(firebase);
+   status='ready';A.onAuthStateChanged(auth,user=>{observerReady=true;queueUser(user);render()},()=>{observerReady=true;message='Google authentication could not be initialized.';render()});
+   render()
+  }catch{status='unconfigured';message='Cloud service is not available on this connection.';render()}
+ }
+ async function signIn(){
+  if(busy||!auth||!observerReady)return;
+  message='';busy=true;render();
+  try{
+   const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+   await A.signInWithPopup(auth,provider)
+  }catch(e){
+   message=e.code==='auth/popup-blocked'?'Allow pop-ups for this site and try again.':e.code==='auth/popup-closed-by-user'?'Sign-in cancelled.':'Google sign-in failed. Check the connection and try again.'
+  }finally{busy=false;resume();render()}
+ }
+ async function signOut(){
+  if(busy||!auth)return;
+  busy=true;render();
+  if(active){await flush();cache()}
+  try{await A.signOut(auth)}catch{message='Could not sign out. Try again.'}
+  busy=false;resume();render()
+ }
+ function retry(){if(auth?.currentUser&&!active)queueUser(auth.currentUser);else flush()}
+ function choose(useCloud){
+  if(!active?.conflict||busy)return;
+  const remote=active.conflict.remote;
+  active.conflict=null;active.revision=remote?.revision||0;message='';
+  if(useCloud){Object.assign(profile,remote?.profile||normalizeProfile());active.dirty=false;cache();home();render();note('Cloud copy restored.')}
+  else{active.dirty=true;cache();flush()}
+ }
+ window.addEventListener('online',()=>{if(active?.dirty)flush();else if(auth?.currentUser&&!active)retry()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&active?.dirty){cache();flush()}});
+ return {init,persist,flush,resume,signIn,signOut,retry,choose,get busy(){return busy},get status(){return status},get message(){return message},get active(){return active},get user(){return auth?.currentUser},get observerReady(){return observerReady}}
+})();

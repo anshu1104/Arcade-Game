@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function validProfile(p) {
+      return p.keys().hasAll(['name','best','bank','rider','bikes','maps','ride','world','levels','stage','left','night','muted'])
+        && p.keys().hasOnly(['name','best','bank','rider','bikes','maps','ride','world','levels','stage','left','night','muted'])
+        && p.name is string && p.name.size() <= 56
+        && p.best is int && p.best >= 0 && p.best <= 1000000000
+        && p.bank is int && p.bank >= 0 && p.bank <= 1000000000
+        && p.rider in [0,1]
+        && p.bikes is list && p.bikes.size() <= 7 && p.bikes.hasOnly([0,1,2,3,4,5,6]) && p.bikes.hasAll([0,1])
+        && p.maps is list && p.maps.size() <= 7 && p.maps.hasOnly([0,1,2,3,4,5,6]) && p.maps.hasAll([0])
+        && p.levels is list && p.levels.size() <= 6 && p.levels.hasOnly([0,1,2,3,4,5]) && p.levels.hasAll([0,3])
+        && p.ride in p.bikes && p.world in p.maps && p.stage in p.levels
+        && p.left is bool && p.night is bool && p.muted is bool;
+    }
+    function validSave(d) {
+      return d.keys().hasAll(['profile','revision','writeId','updatedAt'])
+        && d.keys().hasOnly(['profile','revision','writeId','updatedAt'])
+        && d.revision is int && d.revision > 0
+        && d.writeId is string && d.writeId.size() <= 80
+        && d.updatedAt == request.time && validProfile(d.profile);
+    }
+    match /players/{uid} {
+      allow get: if isOwner(uid);
+      allow create: if isOwner(uid) && validSave(request.resource.data) && request.resource.data.revision == 1;
+      allow update: if isOwner(uid) && validSave(request.resource.data) && request.resource.data.revision == resource.data.revision + 1;
+      allow list, delete: if false;
+    }
+  }
+}

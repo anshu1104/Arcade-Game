@@ -59,7 +59,7 @@ function money(x,y,t=0,small=false){
  oval(x,y,w+1,h,small?'#983f21':'#953c28');oval(x,y-1,w,h-1,'#ff9712');oval(x,y-2,w,h-2,'#ffe333');
  if(w>=3){oval(x,y-1,w-2,h-3,'#ee8016');oval(x+1,y-1,w-2,h-3,'#ffbf11');rect(x,y-h+3,1,2*h-6,'#fff577');rect(x-w+1,y-h+2,2,3,'#fffee3');rect(x-1,y-h,3,1,'white')}
 }
-function cloud(seed,w){
+function drawCloudTile(seed,w){
  let rand=rng(seed);
  return tile(w+40,round(w*.62)+28,()=>{
  c.translate(20,12);
@@ -112,7 +112,7 @@ function scenery(){
  }
  });
  let cw=Math.min(W,520);
- clouds=[[.01,.35,.41],[.965,.30,.37],[.19,.57,.29],[.78,.55,.27],[.5,.67,.36],[.025,.6,.46],[.98,.62,.38],[.24,.12,.14],[.73,.105,.115]].map(([x,y,size],i)=>({x:x*W,y:y*H,img:cloud(i+32,round(cw*size))}));
+ clouds=[[.01,.35,.41],[.965,.30,.37],[.19,.57,.29],[.78,.55,.27],[.5,.67,.36],[.025,.6,.46],[.98,.62,.38],[.24,.12,.14],[.73,.105,.115]].map(([x,y,size],i)=>({x:x*W,y:y*H,img:drawCloudTile(i+32,round(cw*size))}));
  if(activeWorld===6)clouds=[];
  if(activeWorld===4)for(const item of clouds)tint(item.img,'#784065bb');
  if(profile.night)for(const item of clouds)tint(item.img,'#43377df0');
