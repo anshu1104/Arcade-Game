@@ -134,6 +134,25 @@ window.cloud=(()=>{
    render()
   }catch{status='unconfigured';message='Cloud service is not available on this connection.';render()}
  }
+ // Firebase errors can contain account data and OAuth credentials. Display only
+ // the short error identifier, never the raw message or response.
+ function loginError(error){
+  const code=/^auth\/[a-z0-9-]{1,64}$/.test(error?.code)?error.code:'auth/unknown';
+  if(code==='auth/popup-closed-by-user')return 'Sign-in cancelled.';
+  const tip={
+   'auth/popup-blocked':'Allow pop-ups for this game, then try again.',
+   'auth/cancelled-popup-request':'Close other sign-in windows and try once more.',
+   'auth/network-request-failed':'Could not reach Google or Firebase. Check your connection and try again.',
+   'auth/unauthorized-domain':'Open the game at arcade-game-uni.vercel.app to sign in.',
+   'auth/web-storage-unsupported':'Open the game in a browser with site storage enabled.',
+   'auth/too-many-requests':'Too many attempts. Wait a few minutes before trying again.',
+   'auth/user-disabled':'This account has been disabled.',
+   'auth/operation-not-allowed':'Google sign-in is disabled for this project.',
+   'auth/operation-not-supported-in-this-environment':'Open the game directly in Chrome or Safari.',
+   'auth/internal-error':'Google could not finish sign-in. Open the game in a regular browser tab and retry.'
+  }[code];
+  return (tip||'Google sign-in failed. Try again or share this error code.')+' ('+code+')'
+ }
  async function signIn(){
   if(busy||!auth||!observerReady)return;
   message='';
@@ -144,7 +163,7 @@ window.cloud=(()=>{
    const result=await A.signInWithPopup(auth,provider);
    queueUser(result?.user||auth.currentUser)
   }catch(e){
-   message=e.code==='auth/popup-blocked'?'Allow pop-ups for this site and try again.':e.code==='auth/popup-closed-by-user'?'Sign-in cancelled.':'Google sign-in failed. Check the connection and try again.'
+   message=loginError(e)
   }finally{busy=false;resume();render()}
  }
  async function signOut(){

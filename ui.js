@@ -266,8 +266,8 @@ function accountPanel(){
    btn('Sign out',()=>cloud.signOut()).disabled=cloud.busy;
   }else{
    text('Save your coins, unlocked bikes, worlds, and levels with Google. A new account copies this device’s guest progress; returning players load their own cloud save.');
-   if(cloud.message)text(cloud.message);
-   btn('Sign in with Google',()=>cloud.signIn(),'gold').disabled=cloud.busy||!cloud.observerReady;
+   if(cloud.message)text(cloud.message).setAttribute('role','alert');
+   btn(cloud.busy?'Connecting to Google…':'Sign in with Google',()=>cloud.signIn(),'gold').disabled=cloud.busy||!cloud.observerReady;
   }
  }else{
   text('Google sign-in is not configured or is unavailable on this connection. You can keep playing as a guest; your progress stays on this device.');

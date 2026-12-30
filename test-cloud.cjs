@@ -47,6 +47,17 @@ const settle=async()=>{for(let i=0;i<10;i++)await Promise.resolve()};
  run('cloud.choose(true)');assert.equal(run('profile.bank'),800);
  await run('cloud.signOut()');await settle();
  run('page="welcome";$("panel").open=true');
+ const normalPopup=fakeA.signInWithPopup;
+ const beforeFailure=run('localStorage.getItem(GUEST_KEY)');
+ for(const code of ['auth/network-request-failed','auth/internal-error','auth/popup-blocked','auth/invalid-credential']){
+  fakeA.signInWithPopup=async()=>{throw {code,message:'sensitive response'}};
+  await run('cloud.signIn()');await settle();
+  assert(run('cloud.message').includes(code));
+  assert(!run('cloud.message').includes('sensitive response'));
+  assert(run('!cloud.busy && !cloud.active && page==="welcome"'));
+  assert.equal(run('localStorage.getItem(GUEST_KEY)'),beforeFailure)
+ }
+ fakeA.signInWithPopup=normalPopup;
  ctx.testUid='b';await run('cloud.signIn()');await settle();
  assert.equal(run('profile.bank'),1700);
  await run('cloud.flush()');assert.equal(remote.b.profile.bank,1700);

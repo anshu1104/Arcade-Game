@@ -197,3 +197,6 @@ dialog.welcome{width:min(90vw,396px);text-align:center;padding:22px 25px 25px;to
  .welcome #contents{gap:8px}
  .welcome #contents>button{height:44px}
 }
+
+#contents [role=alert],.welcome [role=status]{overflow-wrap:anywhere}
+#contents [role=alert]{color:#ffdc90}
