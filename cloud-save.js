@@ -136,8 +136,21 @@ window.cloud=(()=>{
  }
  // Firebase errors can contain account data and OAuth credentials. Display only
  // the short error identifier, never the raw message or response.
+ function browserFailure(error){
+  // No raw error payloads, URLs, account identifiers or credentials in diagnostics.
+  const kinds=['Error','TypeError','ReferenceError','SecurityError','DataCloneError','DOMException','FirebaseError','SyntaxError','NotAllowedError','AbortError','NetworkError','InvalidStateError','NotSupportedError','RangeError','QuotaExceededError'];
+  const kind=kinds.includes(error?.name)?error.name:typeof error;
+  const reason=String(error?.message||'');
+  const categories=['blocked','storage','not a function','not a constructor','not defined','read properties','popup','network','cross-origin','denied','fetch','iframe','unsupported','timeout','not allowed','extension','cancelled','policy','permission','read only','not available','not supported','closed','unexpected','undefined','null','invalid','failed','disconnected','message port','user activation','unavailable','missing','google','origin','crypto','api key','listener','gapi','document','navigator','script','window','open'];
+  const sites=String(error?.stack||'').match(/(?:firebase-[a-z-]+|cloud-save|ui|api|gapi)\.js:\d+:\d+/g)||[];
+  console.warn('Cloud Hop sign-in:',kind,categories.filter(k=>reason.toLowerCase().includes(k)).join(', '),sites.slice(0,5).join(' '));
+  if(/popup|window.open|blocked a frame/i.test(reason))return 'auth/popup-blocked';
+  if(/storage/i.test(reason))return 'auth/web-storage-unsupported';
+  if(/network|failed to fetch/i.test(reason))return 'auth/network-request-failed';
+  return 'auth/browser-'+kind.toLowerCase()
+ }
  function loginError(error){
-  const code=/^auth\/[a-z0-9-]{1,64}$/.test(error?.code)?error.code:'auth/unknown';
+  const code=/^auth\/[a-z0-9-]{1,64}$/.test(error?.code)?error.code:browserFailure(error);
   if(code==='auth/popup-closed-by-user')return 'Sign-in cancelled.';
   const tip={
    'auth/popup-blocked':'Allow pop-ups for this game, then try again.',
