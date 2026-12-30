@@ -309,7 +309,7 @@ function results(){
  const won=run.result==='finish';
  show('results',rival?raceOutcome():won?'LEVEL CLEAR':'GAME OVER');
  summary('Bank');
- if(track.stage===3)text('Endless · '+Math.floor(run.farthest/10)+' m · '+Math.floor(run.activeTime)+'s · '+run.slides+' slides');
+ if(track.stage===3)text('Endless · '+Math.floor(run.farthest/10)+' m · '+Math.floor(run.activeTime)+'s · '+run.slides+(run.slides===1?' slide':' slides'));
  text('Collected '+run.coins+'  ·  Gems '+run.gems+'  ·  Stunts '+run.stunts+'  ·  Best '+profile.best);
  text(run.mission.label+(run.completed?' ✓  +100 coins':'  ·  Challenge missed')+(bonus?'  ·  Finish +'+bonus:''));
  if(rival){
