@@ -6,13 +6,15 @@ window.cloud=(()=>{
  let status='checking',message='',busy=false,observerReady=false;
  const snapshot=()=>normalizeProfile(profile);
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
- const safe=()=>mode==='title'&&!link&&(!$('panel').open||page==='account');
+ const safe=()=>mode==='title'&&!link&&(!$('panel').open||page==='account'||page==='welcome');
  function render(){
   const button=$('account');
   if(!button)return;
-  button.textContent=active?'Account · '+(active.conflict?'Review save':active.dirty?'Saving…':'Synced'):status==='ready'?'Sign in with Google':'Account';
-  if(active?.dirty&&message&&!active.conflict)button.textContent='Account · Local save';
-  if(busy)button.textContent='Connecting…';
+  const label=busy?'Connecting…':!active?'Account':active.conflict?'Review save':active.dirty?(message?'Local save':'Saving…'):'Synced';
+  $('accountLabel').textContent=label;
+  button.title=label==='Account'?'Account and cloud save':'Account · '+label;
+  button.ariaLabel=button.title;
+  if(page==='welcome')refreshWelcome();
   for(const id of ['play','duel','rider','garage','worlds'])$(id).disabled=busy;
   button.disabled=busy;
   if(page==='account'&&$('panel').open)accountPanel()
@@ -104,7 +106,7 @@ window.cloud=(()=>{
   Object.assign(profile,selected.profile);
   busy=false;cache();home();render();
   if(active.conflict){message='Another device changed your save. Choose which copy to keep.';render();accountPanel()}
-  else{if(active.dirty&&remote!==undefined)schedule();note(remote===null&&!cached?'Google account linked. Guest progress copied.':'Google account loaded.')}
+  else{if(active.dirty&&remote!==undefined)flush();note(remote===null&&!cached?'Google account linked. Guest progress copied.':'Google account loaded.')}
  }
  function resume(){
   if(!hasPending||busy||!safe())return;
@@ -122,16 +124,25 @@ window.cloud=(()=>{
    const [app,authLib,firestoreLib]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
    A=authLib;F=firestoreLib;
    const firebase=app.initializeApp(config);auth=A.getAuth(firebase);db=F.getFirestore(firebase);
-   status='ready';A.onAuthStateChanged(auth,user=>{observerReady=true;queueUser(user);render()},()=>{observerReady=true;message='Google authentication could not be initialized.';render()});
+   status='ready';
+   // A remembered Firebase session is only an option until the player chooses it.
+   A.onAuthStateChanged(auth,user=>{
+    observerReady=true;
+    if(active)queueUser(user);
+    render()
+   },()=>{status='unconfigured';message='Google authentication could not be initialized.';render()});
    render()
   }catch{status='unconfigured';message='Cloud service is not available on this connection.';render()}
  }
  async function signIn(){
   if(busy||!auth||!observerReady)return;
-  message='';busy=true;render();
+  message='';
+  if(auth.currentUser){queueUser(auth.currentUser);return}
+  busy=true;render();
   try{
    const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
-   await A.signInWithPopup(auth,provider)
+   const result=await A.signInWithPopup(auth,provider);
+   queueUser(result?.user||auth.currentUser)
   }catch(e){
    message=e.code==='auth/popup-blocked'?'Allow pop-ups for this site and try again.':e.code==='auth/popup-closed-by-user'?'Sign-in cancelled.':'Google sign-in failed. Check the connection and try again.'
   }finally{busy=false;resume();render()}
@@ -143,7 +154,7 @@ window.cloud=(()=>{
   try{await A.signOut(auth)}catch{message='Could not sign out. Try again.'}
   busy=false;resume();render()
  }
- function retry(){if(auth?.currentUser&&!active)queueUser(auth.currentUser);else flush()}
+ function retry(){if(active)flush()}
  function choose(useCloud){
   if(!active?.conflict||busy)return;
   const remote=active.conflict.remote;
@@ -151,7 +162,7 @@ window.cloud=(()=>{
   if(useCloud){Object.assign(profile,remote?.profile||normalizeProfile());active.dirty=false;cache();home();render();note('Cloud copy restored.')}
   else{active.dirty=true;cache();flush()}
  }
- window.addEventListener('online',()=>{if(active?.dirty)flush();else if(auth?.currentUser&&!active)retry()});
+ window.addEventListener('online',()=>{if(active?.dirty)flush()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active?.dirty){cache();flush()}});
  return {init,persist,flush,resume,signIn,signOut,retry,choose,get busy(){return busy},get status(){return status},get message(){return message},get active(){return active},get user(){return auth?.currentUser},get observerReady(){return observerReady}}
 })();

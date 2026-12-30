@@ -53,6 +53,8 @@ function nav(){
 function syncUI(){
  hud();icons();
  $('menu').hidden=mode!=='title';$('inRun').hidden=mode!=='playing';
+ $('account').hidden=mode!=='title';
+ $('life').classList.toggle('titleLives',mode==='title');
  $('help').hidden=mode!=='title';$('pause').hidden=mode!=='playing';
  $('jump').classList.toggle('left',profile.left);$('stunt').classList.toggle('left',profile.left);
  $('theirBar').hidden=!rival;$('bar').hidden=!Number.isFinite(track.goal);
@@ -82,6 +84,7 @@ function note(msg){
  $('toast').textContent=msg;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('toast').textContent='',4200)
 }
 function show(id,text,canClose=true){
+ panel.classList.toggle('welcome',id==='welcome');
  page=id;$('toast').textContent='';content.replaceChildren();$('caption').replaceChildren();
  $('caption').ariaLabel=text;lettering($('caption'),text,'#ffde55');
  $('close').hidden=!canClose;
@@ -89,6 +92,7 @@ function show(id,text,canClose=true){
  panel.scrollTop=0
 }
 function closeDialog(){
+ if(page==='welcome'||(page==='account'&&cloud.busy))return;
  if(page==='unlockLevel'){content.querySelector('button').click();return}
  if(page==='paused'){if(pausedByMe)resumeGame();return}
  if(page==='results'){requestExit();return}
@@ -206,6 +210,31 @@ function how(){
  text('P pauses. M toggles sound. Use the moon or sun to switch lighting.');
  swapSide();btn('Got it',dismiss,'gold')
 }
+let guestButton,googleButton,loginHint;
+function welcome(){
+ show('welcome','CHOOSE ACCOUNT',false);
+ const art=graphic(content,142,45,()=>{
+  star(9,23,1,'#9eeaff');star(27,10);star(115,11,1,'#9eeaff');star(133,26);
+  oval(46,41,14,2,'#242143');oval(95,41,19,2,'#242143');
+  person(46,40,0,0,false,false);person(95,40,1,1,false,false);
+  money(70,12)
+ });
+ art.className='welcomeArt';
+ guestButton=btn('Play as Guest',dismiss,'gold');
+ text(storageOK?'Guest progress stays in this browser.':'Guest progress lasts until you close this tab.');
+ googleButton=btn('Sign in with Google',()=>cloud.signIn(),'google');
+ loginHint=text('');loginHint.setAttribute('role','status');
+ refreshWelcome();
+ guestButton.focus?.()
+}
+function refreshWelcome(){
+ const ready=cloud.status==='ready'&&cloud.observerReady;
+ guestButton.disabled=cloud.busy;
+ googleButton.disabled=!ready||cloud.busy;
+ googleButton.textContent=cloud.user?'Continue with Google':'Sign in with Google';
+ loginHint.textContent=cloud.busy?'Connecting to Google…':cloud.message||
+  (cloud.status==='unconfigured'?'Google sign-in is unavailable here.':ready?'Sync coins and levels across devices.':'Checking Google sign-in…')
+}
 function accountPanel(){
  const a=cloud.active,u=cloud.user;
  show('account','ACCOUNT');
@@ -232,8 +261,8 @@ function accountPanel(){
   text('Checking cloud save availability…');
  }else if(cloud.status==='ready'){
   if(u){
-   text(cloud.message||'Loading your Google account…');
-   const b=btn('Retry account load',()=>cloud.retry(),'gold');b.disabled=cloud.busy;
+   text(cloud.message||'Continue with your signed-in Google account to load its progress.');
+   const b=btn('Continue with Google',()=>cloud.signIn(),'gold');b.disabled=cloud.busy;
    btn('Sign out',()=>cloud.signOut()).disabled=cloud.busy;
   }else{
    text('Save your coins, unlocked bikes, worlds, and levels with Google. A new account copies this device’s guest progress; returning players load their own cloud save.');
@@ -244,7 +273,7 @@ function accountPanel(){
   text('Google sign-in is not configured or is unavailable on this connection. You can keep playing as a guest; your progress stays on this device.');
  }
  if(!a)text('Guest save · '+profile.bank+' coins · '+stageName(profile.stage));
- btn('Back to game',dismiss);
+ btn('Back to game',dismiss).disabled=cloud.busy;
 }
 function swapSide(){
  const b=btn('Jump button · '+(profile.left?'Left':'Right'),()=>{
@@ -378,6 +407,9 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
 window.addEventListener('blur',()=>{if(!rival)pauseGame()});
 addEventListener('resize',resize);
+tile(16,16,()=>{
+ box(5,1,6,6,2,'#ffe372');box(2,9,12,6,2,'#ffe372');rect(3,13,10,2,'#ffae39')
+},$('avatar'));
 tile(13,16,()=>money(6,8,0),$('coin'));
 tile(11,9,()=>sprite(['.....y.....','y...yyy...y','yy..yyy..yy','yyy.yyy.yyy','yyyyyyyyyyy','.yoyyoyyoy.','.ooooooooo.','.yyyyyyyyy.'],{y:'#ffe04b',o:'#fb8421'},0,0),$('crown'));
 icon('help','How to play',()=>label('?',8,1,'#fff',2,1));
@@ -389,4 +421,4 @@ graphic($('duel'),59,13,()=>{
  label('2P RACE',39,3,'white')
 });
 graphic($('jump'),43,13,()=>{for(let j=0;j<5;j++)rect(5-j,2+j,1+j*2,2,ink);rect(4,6,3,5,ink);label('JUMP',29,3,ink,1,1,2)});
-resize();save();home();requestAnimationFrame(frame);cloud.init();
+resize();save();home();welcome();requestAnimationFrame(frame);cloud.init();

@@ -57,13 +57,17 @@ Each course speeds up as you advance. Watch for spinning saws and pairs of spike
 | 5 | 35 | 9,500 | 460 |
 | Endless | Unlimited | Free | — |
 
-Unlocking a level opens it in all your unlocked worlds. Guest coins, purchases, nickname, settings and best score stay in this browser. Google account progress can be restored on other devices once cloud save is configured. Previous purchases remain unlocked. Clearing site data resets guest progress. A local laptop address and the hosted game have separate guest saves.
+Unlocking a level opens it in all your unlocked worlds. Guest coins, purchases, nickname, settings and best score stay in this browser. Sign in with the same Google account to restore your cloud progress on other devices. Previous purchases remain unlocked. Clearing site data resets guest progress. A local laptop address and the hosted game have separate guest saves.
 
 ## Google login and cloud save
 
+Each time you open or reload Cloud Hop, choose **Play as Guest** or **Sign in with Google**. If Google remembers your session, choose **Continue with Google** to load it. You can switch later using **Account** in the top-right corner of the main menu. The game waits for your choice even if you signed in previously.
+
 The Google sign-in button uses Firebase Authentication and Cloud Firestore. The game works as a guest even when Firebase is not configured or is unavailable. New accounts copy the existing device guest progress on first sign-in; existing accounts load their own coin balance, level selection, unlocked items, best score and settings. Account and guest caches remain separate. During play, changes are saved locally immediately and synced in batches. Do not clear browser data or close the tab before pending progress syncs. If concurrent devices change the same account, the Account panel shows both versions and lets the user explicitly choose one; the game never adds two wallets together. Sign-out restores guest data without overwriting the account.
 
-### One-time production configuration (Firebase + Vercel)
+The live game at `arcade-game-uni.vercel.app` uses the public Firebase web settings from the project's reserved Hosting URL. Other hosts need their own configuration.
+
+### Deploying your own copy (Firebase + Vercel)
 
 1. In [Firebase Console](https://console.firebase.google.com/), create or select a project, and register a Web app in Project settings. Copy only the Firebase **web configuration object** (apiKey, authDomain, projectId, appId, etc.). Do not use service-account credentials.
 2. Under Authentication, enable the Google provider and choose the project support email. Under Authentication settings, authorize the actual game domain `arcade-game-uni.vercel.app`. Authorize additional preview domains only if needed.
