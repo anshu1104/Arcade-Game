@@ -4,7 +4,7 @@
 // Access to player documents is enforced by Firebase Auth and firestore.rules.
 const productionConfig={
  projectId:'arcadegame-aaeed',
- authDomain:'arcadegame-aaeed.firebaseapp.com',
+ authDomain:'arcade-game-uni.vercel.app',
  appId:'1:1096512801098:web:26c5bb98e0ecfd4eb419b3',
  apiKey:'AIzaSyD4-QIRcMAJbPfpeJtpk0DMhwqDwdU9PuQ'
 };

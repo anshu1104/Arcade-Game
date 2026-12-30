@@ -4,6 +4,8 @@ window.cloud=(()=>{
  const SDK='https://www.gstatic.com/firebasejs/13.5.1/';
  let auth,db,A,F,active=null,pending,hasPending=false,timer,flight=null;
  let status='checking',message='',busy=false,observerReady=false;
+ const redirectFlag='cloudHopGoogleReturn';
+ let redirectEnabled=false,preferRedirect=false;
  const snapshot=()=>normalizeProfile(profile);
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  const safe=()=>mode==='title'&&!link&&(!$('panel').open||page==='account'||page==='welcome');
@@ -115,7 +117,15 @@ window.cloud=(()=>{
  }
  function queueUser(user){pending=user;hasPending=true;resume()}
  async function init(){
+  // Only finish a sign-in started in this tab. A normal reload still asks
+  // which profile to play, even if Firebase has a remembered account.
+  let returning=false;
+  try{
+   returning=sessionStorage.getItem(redirectFlag)==='1';
+   sessionStorage.removeItem(redirectFlag)
+  }catch{}
   if(document.body.dataset.lan||!window.isSecureContext){status='unconfigured';render();return}
+  if(returning){busy=true;render()}
   try{
    const response=await fetch('/api/firebase-config',{signal:AbortSignal.timeout(5500),cache:'no-store'});
    if(!response.ok){status='unconfigured';render();return}
@@ -123,7 +133,16 @@ window.cloud=(()=>{
    if(!['apiKey','authDomain','projectId','appId'].every(k=>typeof config[k]==='string'&&config[k]))throw Error('Missing Firebase configuration');
    const [app,authLib,firestoreLib]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
    A=authLib;F=firestoreLib;
+   redirectEnabled=config.authDomain==='arcade-game-uni.vercel.app'&&window.location?.hostname===config.authDomain;
+   preferRedirect=redirectEnabled&&typeof window.open!=='function';
    const firebase=app.initializeApp(config);auth=A.getAuth(firebase);db=F.getFirestore(firebase);
+   let result;
+   if(returning&&redirectEnabled){
+    try{
+     result=await A.getRedirectResult(auth);
+     if(!result?.user)message='Google sign-in did not finish. Your guest save is unchanged.'
+    }catch(e){message=loginError(e)}
+   }
    status='ready';
    // A remembered Firebase session is only an option until the player chooses it.
    A.onAuthStateChanged(auth,user=>{
@@ -131,23 +150,18 @@ window.cloud=(()=>{
     if(active)queueUser(user);
     render()
    },()=>{status='unconfigured';message='Google authentication could not be initialized.';render()});
-   render()
-  }catch{status='unconfigured';message='Cloud service is not available on this connection.';render()}
+   if(result?.user)queueUser(result.user)
+  }catch{status='unconfigured';message='Cloud service is not available on this connection.'}
+  finally{busy=false;resume();render()}
  }
  // Firebase errors can contain account data and OAuth credentials. Display only
  // the short error identifier, never the raw message or response.
  function browserFailure(error){
-  // No raw error payloads, URLs, account identifiers or credentials in diagnostics.
-  const kinds=['Error','TypeError','ReferenceError','SecurityError','DataCloneError','DOMException','FirebaseError','SyntaxError','NotAllowedError','AbortError','NetworkError','InvalidStateError','NotSupportedError','RangeError','QuotaExceededError'];
-  const kind=kinds.includes(error?.name)?error.name:typeof error;
   const reason=String(error?.message||'');
-  const categories=['blocked','storage','not a function','not a constructor','not defined','read properties','popup','network','cross-origin','denied','fetch','iframe','unsupported','timeout','not allowed','extension','cancelled','policy','permission','read only','not available','not supported','closed','unexpected','undefined','null','invalid','failed','disconnected','message port','user activation','unavailable','missing','google','origin','crypto','api key','listener','gapi','document','navigator','script','window','open'];
-  const sites=String(error?.stack||'').match(/(?:firebase-[a-z-]+|cloud-save|ui|api|gapi)\.js:\d+:\d+/g)||[];
-  console.warn('Cloud Hop sign-in:',kind,categories.filter(k=>reason.toLowerCase().includes(k)).join(', '),sites.slice(0,5).join(' '));
-  if(/popup|window.open|blocked a frame/i.test(reason))return 'auth/popup-blocked';
+  if(/popup|window[.]open|blocked a frame/i.test(reason))return 'auth/popup-blocked';
   if(/storage/i.test(reason))return 'auth/web-storage-unsupported';
   if(/network|failed to fetch/i.test(reason))return 'auth/network-request-failed';
-  return 'auth/browser-'+kind.toLowerCase()
+  return 'auth/unknown'
  }
  function loginError(error){
   const code=/^auth\/[a-z0-9-]{1,64}$/.test(error?.code)?error.code:browserFailure(error);
@@ -166,15 +180,34 @@ window.cloud=(()=>{
   }[code];
   return (tip||'Google sign-in failed. Try again or share this error code.')+' ('+code+')'
  }
- async function signIn(){
+ async function redirect(provider){
+  try{sessionStorage.setItem(redirectFlag,'1')}
+  catch{throw {code:'auth/web-storage-unsupported'}}
+  try{await A.signInWithRedirect(auth,provider)}
+  catch(e){
+   try{sessionStorage.removeItem(redirectFlag)}catch{}
+   throw e
+  }
+ }
+ async function signIn(inTab=false){
   if(busy||!auth||!observerReady)return;
   message='';
   if(auth.currentUser){queueUser(auth.currentUser);return}
   busy=true;render();
   try{
    const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
-   const result=await A.signInWithPopup(auth,provider);
-   queueUser(result?.user||auth.currentUser)
+   if(redirectEnabled&&(inTab||preferRedirect)){
+    await redirect(provider);return
+   }
+   try{
+    const result=await A.signInWithPopup(auth,provider);
+    queueUser(result?.user||auth.currentUser)
+   }catch(e){
+    if(!redirectEnabled||(e?.code||browserFailure(e))!=='auth/popup-blocked')throw e;
+    preferRedirect=true;
+    render();
+    await redirect(provider)
+   }
   }catch(e){
    message=loginError(e)
   }finally{busy=false;resume();render()}
@@ -196,5 +229,5 @@ window.cloud=(()=>{
  }
  window.addEventListener('online',()=>{if(active?.dirty)flush()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active?.dirty){cache();flush()}});
- return {init,persist,flush,resume,signIn,signOut,retry,choose,get busy(){return busy},get status(){return status},get message(){return message},get active(){return active},get user(){return auth?.currentUser},get observerReady(){return observerReady}}
+ return {get canRedirect(){return redirectEnabled&&!preferRedirect},init,persist,flush,resume,signIn,signOut,retry,choose,get busy(){return busy},get status(){return status},get message(){return message},get active(){return active},get user(){return auth?.currentUser},get observerReady(){return observerReady}}
 })();

@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/__/auth/:path*",
+      "destination": "https://arcadegame-aaeed.firebaseapp.com/__/auth/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/__/auth/:path*",
+      "headers": [
+        {"key": "Cache-Control", "value": "private, no-store"}
+      ]
+    }
+  ]
+}

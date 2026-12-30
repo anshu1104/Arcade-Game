@@ -210,7 +210,7 @@ function how(){
  text('P pauses. M toggles sound. Use the moon or sun to switch lighting.');
  swapSide();btn('Got it',dismiss,'gold')
 }
-let guestButton,googleButton,loginHint;
+let guestButton,googleButton,loginHint,redirectButton;
 function welcome(){
  show('welcome','CHOOSE ACCOUNT',false);
  const art=graphic(content,142,45,()=>{
@@ -223,12 +223,15 @@ function welcome(){
  guestButton=btn('Play as Guest',dismiss,'gold');
  text(storageOK?'Guest progress stays in this browser.':'Guest progress lasts until you close this tab.');
  googleButton=btn('Sign in with Google',()=>cloud.signIn(),'google');
+ redirectButton=btn('Sign in here without a pop-up',()=>cloud.signIn(true),'sameTab');
  loginHint=text('');loginHint.setAttribute('role','status');
  refreshWelcome();
  guestButton.focus?.()
 }
 function refreshWelcome(){
  const ready=cloud.status==='ready'&&cloud.observerReady;
+ redirectButton.hidden=!ready||!cloud.canRedirect||!!cloud.user||!cloud.message;
+ redirectButton.disabled=cloud.busy;
  guestButton.disabled=cloud.busy;
  googleButton.disabled=!ready||cloud.busy;
  googleButton.textContent=cloud.user?'Continue with Google':'Sign in with Google';
@@ -268,6 +271,7 @@ function accountPanel(){
    text('Save your coins, unlocked bikes, worlds, and levels with Google. A new account copies this device’s guest progress; returning players load their own cloud save.');
    if(cloud.message)text(cloud.message).setAttribute('role','alert');
    btn(cloud.busy?'Connecting to Google…':'Sign in with Google',()=>cloud.signIn(),'gold').disabled=cloud.busy||!cloud.observerReady;
+   if(cloud.canRedirect&&!cloud.busy)btn('Sign in here without a pop-up',()=>cloud.signIn(true));
   }
  }else{
   text('Google sign-in is not configured or is unavailable on this connection. You can keep playing as a guest; your progress stays on this device.');
