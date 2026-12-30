@@ -37,9 +37,6 @@ nav canvas+canvas{width:57%;object-fit:contain}
 #bar{margin-top:6px;background:#1b183a;border-radius:4px;overflow:hidden}
 #bar i{display:block;height:5px;background:#ffcf34}
 #bar i+i{background:#51e4ff}
-#jump{position:absolute;bottom:max(6dvh,calc(env(safe-area-inset-bottom) + 18px));right:max(6vw,env(safe-area-inset-right));width:clamp(96px,22vmin,145px);height:clamp(66px,14vmin,87px);touch-action:none}
-#jump.left{right:auto;left:max(6vw,env(safe-area-inset-left))}
-#jump canvas{width:80%}
 #message,#toast{position:fixed;left:50%;transform:translate(-50%,-50%);padding:12px 19px;text-align:center;width:max-content;max-width:90%;font:900 clamp(15px,2.5vmin,24px) monospace}
 #message{top:40%;color:var(--yellow)}
 #toast{top:68%;pointer-events:none}
@@ -98,7 +95,6 @@ textarea,input{font:16px monospace;color:#fff;user-select:text;-webkit-user-sele
  #actions button{height:42px}
  #track{top:9px;width:31%;font-size:12px;padding:5px}
  #best{display:none}
- #jump{height:50px;bottom:13px}
  dialog{max-height:94dvh}
 }
 @media(max-width:350px){.tools button{width:36px}.stats,.tools{gap:4px}.badge{padding:0 4px}#hearts{height:13px}}
@@ -117,9 +113,6 @@ textarea,input{font:16px monospace;color:#fff;user-select:text;-webkit-user-sele
 .code{color:#ffdf50;text-align:center;font:bold 30px monospace;letter-spacing:4px}
 .levels button{flex-direction:column;gap:0}
 .levels small{color:var(--yellow);font-size:13px}
-#message.tip{top:auto;bottom:6dvh;transform:translateX(-50%);font-size:15px}
-@media(max-width:700px){#message.tip{bottom:auto;top:24%;font-size:13px}}
-@media(max-height:500px){#message.tip{bottom:4dvh;top:auto;font-size:12px}}
 @media(max-width:380px){.levels button{font-size:13px}.levels small{font-size:12px}}
 .code{user-select:text;-webkit-user-select:text;font-size:clamp(29px,7vw,42px)}
 #contents label{display:grid;gap:7px;font-size:15px}
@@ -168,13 +161,24 @@ textarea,input{font:16px monospace;color:#fff;user-select:text;-webkit-user-sele
  #panel:has(.catalog) #contents{gap:8px}
 }
 
-/* Air trick control lives opposite Jump, with identical touch reach. */
-#stunt{position:absolute;bottom:max(6dvh,calc(env(safe-area-inset-bottom) + 18px));left:max(6vw,env(safe-area-inset-left));width:clamp(96px,22vmin,145px);height:clamp(66px,14vmin,87px);touch-action:manipulation;font:900 clamp(14px,2.8vmin,21px) monospace;gap:5px;flex-direction:column}
-#stunt.left{left:auto;right:max(6vw,env(safe-area-inset-right))}
-#stunt span{font-size:11px;opacity:.8}
-#stunt:disabled{opacity:.5;filter:saturate(.5)}
-@media(max-height:500px){#stunt{height:50px;bottom:13px;flex-direction:row}}
-
+/* The two ground actions stay under the thumbs. Mirror both for left-handed play. */
+#controls{position:absolute;display:flex;align-items:center;gap:clamp(7px,2vw,22px);inset:auto max(4vw,env(safe-area-inset-right)) max(5dvh,calc(env(safe-area-inset-bottom) + 14px)) max(4vw,env(safe-area-inset-left))}
+#controls.left{flex-direction:row-reverse}
+#controls button{flex:1;min-width:0;max-width:145px;padding:0;height:clamp(62px,14vmin,87px);touch-action:none}
+#controls canvas{width:81%}
+#jump{margin-left:auto}
+.left #jump{margin:0 auto 0 0}
+#controls #stunt{max-width:100px;flex:.82;gap:4px;flex-direction:column;background:#7555c6;box-shadow:inset 0 4px #bda0ff,inset 0 -5px #513494,0 4px var(--ink);font:900 clamp(14px,2.6vmin,20px) monospace}
+#stunt span{font-size:12px}
+#stunt:disabled,#slide:disabled{opacity:.66;filter:saturate(.54)}
+#controls #slide.cue{outline:4px solid white;outline-offset:2px;box-shadow:0 0 26px #39faff,inset 0 -5px #2aafda,0 4px var(--ink)}
+#controls #slide.sliding{opacity:1;filter:brightness(.9);transform:translateY(3px)}
+@media(max-height:500px){
+ #controls{bottom:max(12px,env(safe-area-inset-bottom))}
+ #controls button{height:48px;max-width:108px}
+ #controls #stunt{flex-direction:row}
+}
+@media(max-width:500px){#controls{justify-content:space-between}#controls #stunt{max-width:92px}}
 #account{width:auto;padding:0 14px}
 #avatar{width:calc(var(--sz)*.53)}
 @media(max-width:850px){

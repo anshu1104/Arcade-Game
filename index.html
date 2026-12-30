@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="game" aria-label="Cloud Hop. Jump with Space or tap. Jump again in midair. Press F or Stunt for a flip. Collect coins and avoid spikes."></canvas>
+<canvas id="game" aria-label="Cloud Hop. Jump with Space or tap. Jump again in midair. Press F or Stunt for a flip. Slide under down arrows with S or Down. Jump over ground hazards."></canvas>
 <header>
  <div class="stats">
   <div class="badge" id="wallet" title="Coins"><canvas id="coin"></canvas><b id="amount"></b></div>
@@ -35,8 +35,11 @@
   <div id="bar"><i id="myBar"></i><i id="theirBar"></i></div>
  </div>
  <div id="message" aria-live="polite"></div>
- <button id="stunt" class="aqua" aria-label="Air stunt" disabled>STUNT <span>F</span></button>
+ <div id="controls">
+ <button id="slide" class="aqua" aria-label="Slide" aria-keyshortcuts="ArrowDown S" disabled></button>
+ <button id="stunt" aria-label="Air stunt" disabled>STUNT <span>F</span></button>
  <button id="jump" class="gold" aria-label="Jump"></button>
+ </div>
 </div>
 <dialog id="panel" aria-labelledby="caption">
  <div class="heading"><h1 id="caption"></h1><button id="close" aria-label="Close"></button></div>

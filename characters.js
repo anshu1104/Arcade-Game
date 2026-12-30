@@ -74,10 +74,34 @@ function bike(n,moving){
  if(n===2){rect(10,-19,10,2,ink);rect(10,-19,9,1,color);rect(-19,-17,7,2,color)}
  if(n===3){stroke(-11,-14,-20,-21,4,ink);stroke(-11,-14,-20,-21,2,color)}
 }
-function person(x,y,who,ride,moving,air,v=0,stuntAngle=0){
+function slidingRider(who,ride,color,accent,remaining){
+ // Boots forward on foot, elbows in and helmet over the tank on a bike.
+ const settle=Math.min(1,(slideDuration-remaining)*14,remaining*14);
+ const hip=ride?-8:-3,seat=ride?-16:-6;
+ const hx=ride?8:-10,hy=(ride?-19:-16)-round((1-settle)*4);
+ const line=(x,y,u,v,col)=>{stroke(x,y,u,v,7,ink);stroke(x,y,u,v,4,col)};
+ if(ride)bike(ride,true);
+ for(let j=0;j<4;j++){
+  const d=(T*54+j*5)%17;
+  rect(-15-d,-2-j%2*2,4,1,j%2?'#ffcf39':'#fffadd')
+ }
+ for(let i=0;i<13;i++)rect(hx-8-i,hy+6+sin(i*.4+T*16),2,3,'#ffcb29');
+ for(let j=0;j<(ride?1:2);j++){
+  const boot=ride?3:10+7*j,knee=ride?1:4+6*j;
+  line(hip,seat,knee,ride?-13:-10+j*4,'#474582');
+  line(knee,ride?-13:-10+j*4,boot,ride?-6:-3,'#474582');
+  box(boot-3,ride?-8:-6,9,6,1,ink);rect(boot-2,ride?-7:-5,6,3,color);
+  rect(boot-2,ride?-4:-2,6,1,'white')
+ }
+ line(hip,seat,hx,hy+5,accent);line(hip,seat-3,hx,hy+2,color);
+ line(hx-2,hy+7,ride?10:-17,ride?-17:-4,who?'#8856ec':'#369aff');
+ head(hx,hy,who,ride,color)
+}
+function person(x,y,who,ride,moving,air,v=0,stuntAngle=0,slideTime=0){
  c.save();c.translate(round(x),round(y));
  if(stuntAngle){c.translate(0,ride?-22:-17);c.rotate(stuntAngle);c.translate(0,ride?22:17)}
  const color=who?'#f43e83':'#ff5232',accent=who?'#af2a7a':'#cc302c';
+ if(slideTime>0&&!air){slidingRider(who,ride,color,accent,slideTime);c.restore();return}
  const body=ride?-18:-12,phase=moving?sin(T*17):0;
  if(ride){c.rotate(air?Math.max(-.28,Math.min(.24,v*.0013)):0);bike(ride,moving)}
  const bob=body+(air?0:round(moving?-Math.abs(phase)*2:sin(T*3)));

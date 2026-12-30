@@ -10,16 +10,22 @@ Run or ride across floating islands. Collect coins, jump over spikes and reach t
 | --- | --- | --- |
 | Jump | Tap the game or Jump | Space, Up or W |
 | Double jump | Tap again in midair | Press jump again |
-| Air stunt | STUNT (opposite Jump) | F |
+| Slide or tuck on a bike | SLIDE | Down or S |
+| Air stunt | STUNT | F |
 | Pause or resume | Pause or Resume | P or Escape |
 | Sound | Speaker | M |
 | Switch between day and night | Sun or moon | Select the sun or moon button |
 
-Move Jump to the left or right in Help or Pause; STUNT switches to the opposite side. While airborne after jumping, perform one flip per jump (backflip when riding). A stunt is visual only and does not change jump physics or award coins. A missed landing plays a descending fall sound; an obstacle collision plays a separate crash sound. Both honor mute. Select a male or female character in Rider.
+Move Jump to the left or right in Help or Pause; SLIDE switches to the opposite side. While airborne after jumping, perform one flip per jump (backflip when riding). A stunt is visual only and does not change jump physics or award coins. A missed landing plays a descending fall sound; an obstacle collision plays a separate crash sound. Both honor mute. Select a male or female character in Rider.
 
 ## Challenges and rewards
 
-Each course speeds up as you advance. Watch for spinning saws and pairs of spikes. At the **X2** sign, jump from the edge and tap again near the top of the arc. A blue shield absorbs one hit or saves a life on a fall.
+**Endless** speeds up with active play time. The display shows distance, seconds and speed relative to your starting speed. As the run progresses, obstacles appear on more islands. After 25 seconds, new islands can include two traps in sequence. After 90 seconds, you may see three. Pausing and respawning do not increase difficulty.
+
+- Slide under cyan down arrows on drones, suspended lasers, crushers and twin rotors. Tap once as SLIDE lights up. The slide lasts 0.86 seconds. Jump to exit early.
+- Jump over single or double spikes, moving saws, crates, rollers, bots and electric fences. Sliding into a ground obstacle still costs a hit.
+
+Finite courses speed up as you advance. At the **X2** sign, jump from the edge and tap again near the top of the arc. A blue shield absorbs one hit or saves a life on a fall.
 
 - Gold coins pay 5 each. Chain 5 pickups for 2× or 12 for 3×. A break of more than 3.2 seconds or an unprotected hit resets the multiplier.
 - Pink gems pay 50 coins each. Every third gem in the same run pays 150 instead.
@@ -111,4 +117,4 @@ The hosted site is plain HTML, CSS and JavaScript. Deploy the repository root on
 - `api/firebase-config.mjs` exposes allowlisted public Firebase browser config; `firestore.rules` protects account data.
 - `jump.wav`, `coin.wav`, `fall.wav`, `crash.wav`, and `stunt.wav` are the sound effects.
 
-Run `npm test` with Node.js to check gameplay, unlock prices, room behavior and 3,675 simulated runs across all five finite levels, seven environments and seven travel options.
+Run `npm test` with Node.js to check gameplay, unlock prices, room behavior and 3,675 simulated runs across all five finite levels, seven environments and seven travel options, plus 49 timed Endless runs and collision checks for all 11 obstacle patterns.

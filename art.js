@@ -308,3 +308,77 @@ function pickup(kind,x,y){
  sprite(rows,{k:ink,w:'#ffffff',p:'#ffb8fa',g:'#ff3b99',b:gem?'#981e93':'#4567ed',c:'#28d4fc'},x-5,y-6);
  star(x+6,y-6,1,'#fff5bd')
 }
+
+// All suspended obstacles share a cyan down marker. Ground hazards use red.
+function drawTrap(h,x,y){
+ c.save();c.translate(round(x),round(y));
+ const red='#fb365a',gold='#ffcc35',steel='#aebddd',cyan='#5df5ff',white='#fff9db';
+ const flash=sin(T*12)>0?white:red;
+ function bar(x,y,w,height,col){
+  box(x,y,w,height,2,ink);box(x+2,y+2,w-4,height-4,1,col);
+  rect(x+3,y+2,w-6,1,white)
+ }
+ function stripes(y){
+  bar(-17,y,34,10,gold);
+  for(let i=-11;i<=13;i+=7)stroke(i,y+3,i-3,y+7,3,ink)
+ }
+ function eyes(y){
+  box(-8,y,16,6,1,ink);
+  for(const i of [-5,2])rect(i,y+2,3,2,flash)
+ }
+ switch(h.kind){
+  case 'spike':spike(0,-1);break;
+  case 'twins':spike(-7,-1);spike(7,-1);break;
+  case 'saw':sawBlade(0,-10);break;
+  case 'crate':
+   bar(-11,-21,22,21,'#ac442e');
+   for(const d of [-1,1])stroke(-7*d,-17,7*d,-4,3,gold);
+   for(const i of [-7,7]){rect(i-1,-18,2,2,white);rect(i-1,-5,2,2,white)}
+   break;
+  case 'roller':
+   oval(0,-10,10,10,ink);oval(0,-10,8,8,red);
+   for(let i=0;i<4;i++){
+    const a=T*5+pi*i/2;
+    stroke(3*Math.cos(a),-10+3*sin(a),7*Math.cos(a),-10+7*sin(a),3,gold)
+   }
+   oval(0,-10,4,4,ink);oval(0,-10,2,2,steel);break;
+  case 'bot':
+   for(const i of [-1,1]){oval(i*7,-4,4,4,ink);oval(i*7,-4,2,2,steel)}
+   rect(-1,-24,2,6,ink);box(-2,-25,5,4,1,flash);
+   bar(-11,-21,22,16,'#ec4a33');eyes(-17);rect(-4,-9,8,2,gold);break;
+  case 'fence':
+   for(const x of [-15,10]){bar(x,-18,6,18,steel);rect(x+1,-15,4,4,flash)}
+   for(let j=0;j<2;j++)for(let k=-10;k<10;k+=5){
+    const yy=-5-j*6,off=sin(k+T*24)*3;
+    stroke(k,yy,k+3,yy+off,3,'#ec1970');stroke(k+3,yy+off,k+5,yy,3,'#ec1970');
+    stroke(k,yy,k+3,yy+off,1,white);stroke(k+3,yy+off,k+5,yy,1,white)
+   }
+   break;
+  case 'drone':
+   for(const i of [-1,1]){
+    bar(i*14-3,-46,7,11,steel);
+    const w=round(3+5*Math.abs(sin(T*31)));
+    rect(i*14-w,-48,w*2,2,ink);rect(i*14-w,-49,w*2,1,white)
+   }
+   bar(-13,-45,26,14,'#8762da');eyes(-41);break;
+  case 'crusher':
+   for(let i=-12;i<=12;i+=8){
+    for(let j=0;j<5;j++)rect(i-4+j,-40+j*2,9-2*j,2,ink);
+    for(let j=0;j<3;j++)rect(i-2+j,-40+j*2,5-2*j,2,steel)
+   }
+   stripes(-49);break;
+  case 'laser':
+   rect(-16,-43,32,12,'#ff297848');
+   rect(-15,-40,30,6,red);rect(-15,-38,30,2,white);
+   for(const i of [-18,10]){bar(i,-47,8,16,'#745996');rect(i+2,-39,4,4,flash)}
+   break;
+  case 'rotor':
+   rect(-11,-49,22,7,ink);sawBlade(-9,-42);sawBlade(9,-42);break
+ }
+ if(h.duck){
+  box(-10,-65,20,15,3,ink);
+  const b=-61+round(sin(T*7));
+  for(let k=0;k<2;k++)for(const d of [-1,1])stroke(d*5,b+4*k,0,b+3+4*k,2,k?white:cyan)
+ }
+ c.restore()
+}

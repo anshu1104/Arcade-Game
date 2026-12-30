@@ -29,35 +29,67 @@ const stages=[
  {name:'Level 5',difficulty:'Insane',count:35,price:9500,bonus:460}
 ];
 const speedAt=(base,i)=>Math.min(172,base+1.9*i);
-const sawOffset=(p,time)=>Math.sin(time*4+p.id)*15;
+// Times are seconds of active running. Distance and collision sizes use canvas pixels.
+const endlessSpeed=(base,seconds)=>base+88*(1-Math.exp(-seconds/87));
+const slideDuration=.86;
+const overhead=['drone','laser','crusher','rotor'];
+const groundTraps=['spike','twins','saw','crate','roller','bot','fence'];
+const trapMotion=(h,time)=>h.kind==='saw'?Math.sin(time*4+h.x)*13:
+ h.kind==='roller'?Math.sin(time*3+h.x)*9:0;
+function trap(kind,x){
+ const duck=overhead.includes(kind);
+ const width={spike:9,twins:16,saw:12,crate:14,roller:13,bot:14,fence:18};
+ const height={spike:11,twins:11,saw:18,crate:19,roller:18,bot:20,fence:16};
+ return {kind,x,duck,radius:duck?21:width[kind],bottom:duck?31:-12,top:duck?63:height[kind]}
+}
 // All devices race in the same coordinates. Only the camera depends on the viewport.
 function course(world,stage,seed){
  const random=rng(seed);
  const count=stages[stage].count,platforms=[],rank=stage===3?2:stageOrder.indexOf(stage);
  const baseSpeed=99+world*3+rank*8;
- function extend(to){
+ const endless=stage===3;
+ let lastKind='';
+ function pick(types){
+  const pool=types.filter(t=>t!==lastKind);
+  return pool[Math.floor(random()*pool.length)]
+ }
+ function extend(to,seconds=0){
+  const difficulty=Math.min(1,seconds/150);
+  const rankNow=endless?1+3*difficulty:rank;
   while(platforms.length<=count){
    const last=platforms[platforms.length-1],i=last?last.id+1:0;
    if(last&&last.x+last.w>to)return;
    const finish=i===count;
-   const rate=speedAt(baseSpeed,Math.max(0,i-1));
-   const long=i>=4&&!last.long&&(i===4||i%(6-Math.min(3,rank))===0||random()<.1);
-   const gap=i<2?36:i===2?45:Math.round(rate*(long ? .91+random()*.08:.39+.13*random()+rank*.012));
-   const delta=Math.round((random()-.5)*(36+rank*3));
+   const rate=endless?endlessSpeed(baseSpeed,seconds):speedAt(baseSpeed,Math.max(0,i-1));
+   const long=i>=4&&!last.long&&(i===4||i%(6-Math.min(3,Math.floor(rankNow)))===0||random()<.1);
+   const gap=i<2?36:i===2?45:Math.round(rate*(long ? .91+random()*.08:.39+.13*random()+rankNow*.012));
+   const delta=Math.round((random()-.5)*(36+rankNow*3));
    const y=!i?0:i===1?-14:i===2?3:Math.min(15,Math.max(-29,last.y+delta));
-   const hazard=i>=2&&!finish&&(i===2||i===6||random()<.46+rank*.086+world*.013);
-   const saw=hazard&&i>=5&&(i===6||random()<.25+.09*rank);
-   const twin=hazard&&!saw&&i>3&&random()<.29+.1*rank;
-   const w=!i?176:finish?196:4*Math.ceil((rate*(hazard?(saw?1.96:1.76):.83+random()*.35)+20)/4);
-   const p={id:i,x:i?last.x+last.w+gap:-100,y,w,finish,spikes:[],loot:[],saw,long};
-   if(hazard&&!saw)p.spikes=twin ? [w/2-7,w/2+7]:[w/2];
-   if(i&&!finish)for(let k=-1;k<=1;k++)p.loot.push({x:w/2+k*22,y:hazard?54-6*Math.abs(k):22+(k===0?7:0)});
+   const chance=endless ? .56+.42*difficulty:.49+rank*.092+world*.013;
+   const hazard=i>=2&&!finish&&(i===2||i===3||i===6||random()<chance);
+   const combo=endless&&hazard&&seconds>=25&&random()<.18+.64*difficulty;
+   const n=!hazard?0:!combo?1:seconds>=90&&random()<.45?3:2;
+   // Reserve a landing and takeoff zone around every combination. The spacing
+   // between actions always allows a complete jump, even with the highest bike.
+   const spacing=rate*(1.58-.36*difficulty);
+   const margin=rate*(1.15-(endless ? .12*difficulty:0))+13;
+   const w=!i?176:finish?196:4*Math.ceil((hazard?2*margin+(n-1)*spacing:rate*(.89+random()*.34)+20)/4);
+   const p={id:i,x:i?last.x+last.w+gap:-100,y,w,finish,hazards:[],loot:[],long};
+   let duck=i===2||(i>3&&i!==6&&random()<.42);
+   for(let j=0;j<n;j++){
+    const kind=i===3?'spike':i===6&&j===0?'saw':pick(duck?overhead:groundTraps);
+    const x=Math.round(w/2+(j-(n-1)/2)*spacing);
+    p.hazards.push(trap(kind,x));lastKind=kind;
+    for(let k=-1;k<=1;k++)p.loot.push({x:x+k*22,y:duck?10:54-6*Math.abs(k)});
+    duck=!duck
+   }
+   if(i&&!finish&&!hazard)for(let k=-1;k<=1;k++)p.loot.push({x:w/2+k*22,y:22+(k===0?7:0)});
    if(long){
     last.launch=true;
     last.loot.push({x:last.w+gap*.64,y:78,kind:'gem'})
    }
    if(i%7===3&&!finish)p.loot.push({x:w-18,y:31,kind:'guard'});
-   if(i%6===5&&!finish)for(let k=-2;k<=2;k++)p.loot.push({x:w/2+k*16,y:90-3*k*k});
+   if(i%6===5&&!finish&&!p.hazards.some(h=>h.duck))for(let k=-2;k<=2;k++)p.loot.push({x:w/2+k*16,y:90-3*k*k});
    platforms.push(p)
   }
  }
@@ -78,6 +110,22 @@ class Run{
   this.guard=ride===5;this.streak=ride===4?5:0;this.window=4;this.gems=0;
   this.buffer=0;this.shield=0;this.elapsed=0;this.result='';this.farthest=0;
   this.stuntTime=0;this.stuntUsed=false;this.stunts=0;
+  this.activeTime=0;this.slideTime=0;this.slides=0;
+ }
+ get speed(){
+  const t=this.track;
+  return rides[this.ride].speed+(t.stage===3?endlessSpeed(t.baseSpeed,this.activeTime):speedAt(t.baseSpeed,this.checkpoint.id))
+ }
+ get canSlide(){return this.ground&&!this.hold&&!this.result&&!this.slideTime&&this.buffer<=0}
+ slide(){
+  if(!this.canSlide)return false;
+  this.slideTime=slideDuration;this.slides++;this.events('slide');return true
+ }
+ get slideCue(){
+  if(!this.canSlide)return false;
+  const dx=this.x-this.checkpoint.x;
+  return this.checkpoint.hazards.some(h=>h.duck&&h.x>dx&&h.x-dx<this.speed*.62)
+
  }
  jump(){if(!this.hold&&!this.result)this.buffer=.15}
  get canStunt(){return !this.ground&&!this.hold&&!this.result&&!this.stuntUsed&&this.jumps>0}
@@ -104,7 +152,7 @@ class Run{
   this.coins+=value;this.events('coin',x,y,value);this.checkMission()
  }
  hurt(reason='crash'){
-  this.events(reason);this.stuntTime=0;this.stuntUsed=false;
+  this.events(reason);this.slideTime=0;this.stuntTime=0;this.stuntUsed=false;
   if(this.guard){
    this.guard=false;this.shield=1.25;this.events('save');
    if(this.y<=90)return;
@@ -127,18 +175,20 @@ class Run{
    if(this.stuntTime===0){this.stunts++;this.events('stuntDone')}
   }
   this.shield=Math.max(0,this.shield-dt);
-  this.x+=dt*(speedAt(track.baseSpeed,this.checkpoint.id)+ride.speed);
+  this.activeTime+=dt;
+  this.slideTime=Math.max(0,this.slideTime-dt);
+  this.x+=dt*this.speed;
   if((this.window-=dt)<=0)this.streak=this.chain=0;
   this.farthest=Math.max(this.farthest,this.x);
   if(!Number.isFinite(track.goal)){
-   track.extend(this.x+1400);
-   while(track.platforms[0].x<this.x-800)track.platforms.shift()
+   track.extend(this.x+1400,this.activeTime);
+   while(track.platforms[0].x+track.platforms[0].w<this.x-800)track.platforms.shift()
   }
   if(this.ground)this.grace=.115;else this.grace-=dt;
   if(this.buffer>0){
    if(this.grace<=0&&this.jumps===0)this.jumps=1;
    if(this.jumps<2){
-    this.jumps++;this.v=(this.jumps===1?-209:-191)-ride.lift;
+    this.slideTime=0;this.jumps++;this.v=(this.jumps===1?-209:-191)-ride.lift;
     this.ground=false;this.grace=this.buffer=0;this.events('jump')
    }
   }
@@ -152,14 +202,17 @@ class Run{
     if(p.id>this.checkpoint.id){this.clean++;this.checkMission()}
     this.y=p.y;this.v=0;this.ground=true;this.jumps=0;this.checkpoint=p;this.stuntTime=0;this.stuntUsed=false
    }
-   if(!this.shield&&p.spikes.some(s=>Math.abs(dx-s)<9&&this.y>p.y-10&&this.y<=p.y+15))return this.hurt();
-   if(!this.shield&&p.saw&&Math.abs(dx-p.w/2-sawOffset(p,this.elapsed))<12&&this.y>p.y-17&&this.y<=p.y+12)return this.hurt();
+   if(!this.shield)for(const h of p.hazards){
+    const feet=p.y-this.y,head=feet+(this.slideTime>0&&this.ground?28:38);
+    if(Math.abs(dx-h.x-trapMotion(h,this.activeTime))<h.radius&&feet<h.top&&(h.duck?head:feet)>h.bottom)return this.hurt()
+   }
    for(const o of p.loot){
     const reach=this.ride===6&&!o.kind?18:0;
     if(!o.got&&Math.abs(dx-o.x)<14+reach&&Math.abs(this.y-16-p.y+o.y)<22+reach)
      this.collect(o,p.x+o.x,p.y-o.y)
    }
   }
+  if(!this.ground)this.slideTime=0;
   if(this.y>90)return this.hurt('fall');
   if(this.x>=track.goal&&this.checkpoint.finish)this.result='finish';
   if(this.x>track.goal+65&&this.y<30)this.result='finish'

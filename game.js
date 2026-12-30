@@ -62,6 +62,9 @@ function press(){
  if(mode==='playing'&&countdown<=0)run.jump();
  else if(mode==='title')start()
 }
+function doSlide(){
+ if(!$('panel').open&&mode==='playing'&&countdown<=0)run.slide()
+}
 function doStunt(){
  if(!$('panel').open&&mode==='playing'&&countdown<=0)run.stunt()
 }
@@ -104,7 +107,7 @@ function finish(){
 function sendState(){
  if(!rival||!link?.ready)return;
  const {x,y,coins,lives,ground,elapsed,farthest,result}=run;
- link.send({type:'state',roundId,state:{x,y,coins,lives,ground,elapsed,farthest,result,stuntAngle:run.stuntAngle}})
+ link.send({type:'state',roundId,state:{x,y,coins,lives,ground,elapsed,farthest,result,slideTime:run.slideTime,stuntAngle:run.stuntAngle}})
 }
 function disconnect(){
  link?.close();link=null;rival=remoteChoice=null;roundId=0
@@ -137,6 +140,7 @@ function received(m){
   const s=m.state;
   if(!s||![s.x,s.y,s.coins,s.lives,s.elapsed,s.farthest].every(Number.isFinite)
    ||!['','out','finish'].includes(s.result)||s.x<0||s.x>track.goal+300||Math.abs(s.y)>200||s.coins<0||s.coins>100000||s.lives<0||s.lives>3)return;
+  s.slideTime=s.ground&&Number.isFinite(s.slideTime)&&s.slideTime>0&&s.slideTime<=slideDuration?s.slideTime:0;
   s.stuntAngle=Number.isFinite(s.stuntAngle)&&Math.abs(s.stuntAngle)<=2*Math.PI?s.stuntAngle:0;
   const ended=!rival.result&&s.result;
   s.viewX=Math.abs(s.x-rival.x)>95?s.x:rival.viewX??rival.x;
@@ -171,19 +175,21 @@ function draw(){
     stroke(end-27+7*j,y+2,end-24+7*j,y+5,2,ink);stroke(end-24+7*j,y+5,end-27+7*j,y+8,2,ink)
    }
   }
-  if(p.saw)sawBlade(x+p.w/2+sawOffset(p,run.elapsed),y-10);
+  for(const h of p.hazards){
+   const hx=x+h.x+trapMotion(h,run.activeTime);
+   if(hx>-26&&hx<W+26)drawTrap(h,hx,y)
+  }
   for(const o of p.loot)if(!o.got){
    const a=x+o.x,b=y-o.y+sin(T*4+o.x);
    if(o.kind){pickup(o.kind,a,b);continue}
    money(a,b,running?T*2+o.x*.012:0);
    if(sin(T*4+o.x)>.82)star(a+5,b-5)
   }
-  for(const s of p.spikes)spike(x+s,y-1)
  }
  if(rival&&!rival.result){
   const rx=cx(rival.viewX??rival.x),ry=base+(rival.viewY??rival.y);
   c.globalAlpha=.57;
-  person(rx,ry,remoteChoice.rider,remoteChoice.ride,true,!rival.ground,0,rival.stuntAngle||0);c.globalAlpha=1;
+  person(rx,ry,remoteChoice.rider,remoteChoice.ride,true,!rival.ground,0,rival.stuntAngle||0,rival.slideTime);c.globalAlpha=1;
   c.save();c.font='bold 9px sans-serif';c.textAlign='center';
   const name=remoteChoice.name,w=Math.min(79,c.measureText(name).width+8);
   box(rx-w/2,ry-58,w,13,2,ink);c.fillStyle='#6ff5ff';c.fillText(name,rx,ry-48,72);c.restore()
@@ -198,7 +204,7 @@ function draw(){
   }
  }
  if(run.shield>0&&sin(T*26)>0)c.globalAlpha=.56;
- person(ax,base+run.y,profile.rider,profile.ride,running&&!run.hold,!run.ground,run.v,run.stuntAngle);
+ person(ax,base+run.y,profile.rider,profile.ride,running&&!run.hold,!run.ground,run.v,run.stuntAngle,run.slideTime);
  c.globalAlpha=1;
  for(const f of particles)rect(cx(f.x),base+f.y,2,2,f.col);
  for(const f of popups){

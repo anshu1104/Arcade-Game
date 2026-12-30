@@ -56,7 +56,7 @@ function syncUI(){
  $('account').hidden=mode!=='title';
  $('life').classList.toggle('titleLives',mode==='title');
  $('help').hidden=mode!=='title';$('pause').hidden=mode!=='playing';
- $('jump').classList.toggle('left',profile.left);$('stunt').classList.toggle('left',profile.left);
+ $('controls').classList.toggle('left',profile.left);
  $('theirBar').hidden=!rival;$('bar').hidden=!Number.isFinite(track.goal);
  if(mode==='title')nav();else progress();
  draw()
@@ -64,14 +64,18 @@ function syncUI(){
 function progress(){
  const stunt=$('stunt'),ready=countdown<=0&&run.canStunt;
  if(stunt.disabled===ready)stunt.disabled=!ready;
- const msg=countdown>0?(rival?Math.ceil(countdown):'READY'):(run.hold?'TRY AGAIN  ♥ '+run.lives:run.elapsed<4?'TAP TWICE TO DOUBLE JUMP':'');
- $('message').classList.toggle('tip',msg==='TAP TWICE TO DOUBLE JUMP');
+ const slide=$('slide'),available=countdown<=0&&run.canSlide;
+ if(slide.disabled===available)slide.disabled=!available;
+ const cue=available&&run.slideCue;
+ slide.classList.toggle('cue',cue);
+ slide.classList.toggle('sliding',run.slideTime>0);
+ const msg=countdown>0?(rival?Math.ceil(countdown):'READY'):(run.hold?'TRY AGAIN  ♥ '+run.lives:'');
  if($('message').textContent!==String(msg))$('message').textContent=msg;
- let text=track.stage===3?'ENDLESS  '+Math.floor(run.x/10)+' m':stageName(track.stage).toUpperCase()+'  ·  '+worlds[activeWorld].name.toUpperCase();
+ let text=track.stage===3?'ENDLESS · '+Math.floor(run.farthest/10)+' m · '+Math.floor(run.activeTime)+'s · '+(run.speed/(track.baseSpeed+rides[run.ride].speed)).toFixed(2)+'×':stageName(track.stage).toUpperCase()+'  ·  '+worlds[activeWorld].name.toUpperCase();
  if(rival)text=choice().name+' (you) '+Math.floor(run.x/10)+'m · '+remoteChoice.name+' '+(rival.result==='out'?'OUT':Math.floor(rival.x/10)+'m');
  const hint=run.checkpoint.launch&&run.x>=run.checkpoint.x+run.checkpoint.w-105&&run.x<run.checkpoint.x+run.checkpoint.w+55;
  const goal=run.completed?'BONUS +100':run.mission.label.toUpperCase();
- const status=hint?'DOUBLE JUMP!':(run.guard?'◆ ':'')+'×'+run.multiplier+'  ·  '+goal;
+ const status=cue?'↓ SLIDE NOW ↓':hint?'DOUBLE JUMP!':run.activeTime<3?'TAP TWICE TO DOUBLE JUMP':(run.guard?'◆ ':'')+'×'+run.multiplier+'  ·  '+goal;
  if($('streak').textContent!==status)$('streak').textContent=status;
  if($('trackText').textContent!==text)$('trackText').textContent=text;
  $('myBar').style.width=Math.min(100,run.x/track.goal*100)+'%';
@@ -195,7 +199,7 @@ function shop(maps=false){
    b.setAttribute('aria-pressed',profile.stage===i)
   }
   const stage=stages[profile.stage];
-  text(profile.stage===3?'Endless · How far can you go?':stage.difficulty+' · '+stage.count+' crossings · Finish +'+stage.bonus)
+  text(profile.stage===3?'Endless · Speed and obstacles increase over time.':stage.difficulty+' · '+stage.count+' crossings · Finish +'+stage.bonus)
  }
  btn('Done',dismiss,'gold')
 }
@@ -203,7 +207,9 @@ function how(){
  show('help','HOW TO PLAY');
  text('Your rider moves automatically. Tap anywhere or press Space to jump. Jump again in midair to go farther.');
  text('While in the air, tap STUNT or press F to do a flip on foot or a backflip with a bike. One stunt per jump; it does not change your jump distance.');
- text('Jump over spikes and spinning saws. At an X2 sign, jump at the edge and tap again near the top. Grab a blue shield to block one hit or fall.');
+ text('See cyan down arrows? Tap SLIDE or press ↓ or S just before reaching them. Your rider slides or ducks on the bike. Jump to end a slide early.');
+ text('Endless gets faster as you play. Watch for sequences of two or three traps on one island.');
+ text('Jump over ground traps like spikes, saws, crates and electric fences. At an X2 sign, jump at the edge and tap again near the top. Grab a blue shield to block one hit or fall.');
  text('Chain 5 pickups for 2× coins and 12 for 3×. Keep collecting within 3 seconds. Pink gems pay 50 coins, and every third gem pays 150.');
  text('The goal above the progress bar changes each run. Complete it for 100 extra coins. Spend coins in Garage or Worlds. Sign in with Google from the Account menu to save coins, unlocks and your selected level across devices. Guest progress stays in this browser.');
  if(!storageOK)text('Storage is unavailable. Progress will last only for this session.');
@@ -281,7 +287,7 @@ function accountPanel(){
 }
 function swapSide(){
  const b=btn('Jump button · '+(profile.left?'Left':'Right'),()=>{
-  profile.left=!profile.left;save();$('jump').classList.toggle('left',profile.left);$('stunt').classList.toggle('left',profile.left);b.textContent='Jump button · '+(profile.left?'Left':'Right')
+  profile.left=!profile.left;save();$('controls').classList.toggle('left',profile.left);b.textContent='Jump button · '+(profile.left?'Left':'Right')
  })
 }
 function pausePanel(){
@@ -303,6 +309,7 @@ function results(){
  const won=run.result==='finish';
  show('results',rival?raceOutcome():won?'LEVEL CLEAR':'GAME OVER');
  summary('Bank');
+ if(track.stage===3)text('Endless · '+Math.floor(run.farthest/10)+' m · '+Math.floor(run.activeTime)+'s · '+run.slides+' slides');
  text('Collected '+run.coins+'  ·  Gems '+run.gems+'  ·  Stunts '+run.stunts+'  ·  Best '+profile.best);
  text(run.mission.label+(run.completed?' ✓  +100 coins':'  ·  Challenge missed')+(bonus?'  ·  Finish +'+bonus:''));
  if(rival){
@@ -392,6 +399,8 @@ function tap(e){
 document.addEventListener('pointerdown',()=>{if(!profile.muted)unlockEffects()},{capture:true});
 document.addEventListener('keydown',()=>{if(!profile.muted)unlockEffects()},{capture:true});
 $('stunt').onclick=()=>doStunt();
+$('slide').onpointerdown=e=>{if(e.button===0){e.preventDefault();doSlide()}};
+$('slide').onclick=e=>{if(e.detail===0)doSlide()};
 screenCanvas.onpointerdown=tap;$('jump').onpointerdown=tap;
 $('jump').onclick=e=>{if(e.detail===0)press()};
 document.addEventListener('keydown',e=>{
@@ -400,10 +409,11 @@ document.addEventListener('keydown',e=>{
   if(page==='paused'&&pausedByMe&&['Space','KeyP'].includes(e.code)){e.preventDefault();if(!e.repeat)resumeGame()}
   return
  }
- if(!['Space','ArrowUp','KeyW','Enter','KeyP','Escape','KeyM','KeyF'].includes(e.code))return;
+ if(!['Space','ArrowUp','KeyW','Enter','KeyP','Escape','KeyM','KeyF','KeyS','ArrowDown'].includes(e.code))return;
  if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
  e.preventDefault();if(e.repeat)return;
- if(e.code==='KeyF')doStunt();
+ if(e.code==='KeyS'||e.code==='ArrowDown')doSlide();
+ else if(e.code==='KeyF')doStunt();
  else if(e.code==='KeyM')$('sound').click();
  else if(e.code==='KeyP'||e.code==='Escape')pauseGame();
  else press()
@@ -423,6 +433,11 @@ graphic($('play'),57,15,()=>{for(let j=0;j<6;j++)rect(j*2,2+j,2,12-2*j,ink);labe
 graphic($('duel'),59,13,()=>{
  for(let i=0;i<2;i++){const col=i?'#ffe27a':'#64ecff';box(i*7,7,9,6,2,col);box(i*7+2,1,5,5,1,col)}
  label('2P RACE',39,3,'white')
+});
+graphic($('slide'),49,13,()=>{
+ rect(4,1,3,5,ink);
+ for(let j=0;j<5;j++)rect(j,6+j,11-j*2,1,ink);
+ label('SLIDE',31,3,ink,1,1,2)
 });
 graphic($('jump'),43,13,()=>{for(let j=0;j<5;j++)rect(5-j,2+j,1+j*2,2,ink);rect(4,6,3,5,ink);label('JUMP',29,3,ink,1,1,2)});
 resize();save();home();welcome();requestAnimationFrame(frame);cloud.init();
