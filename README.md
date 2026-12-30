@@ -65,7 +65,7 @@ Each time you open or reload Cloud Hop, choose **Play as Guest** or **Sign in wi
 
 The Google sign-in button uses Firebase Authentication and Cloud Firestore. The game works as a guest even when Firebase is not configured or is unavailable. New accounts copy the existing device guest progress on first sign-in; existing accounts load their own coin balance, level selection, unlocked items, best score and settings. Account and guest caches remain separate. During play, changes are saved locally immediately and synced in batches. Do not clear browser data or close the tab before pending progress syncs. If concurrent devices change the same account, the Account panel shows both versions and lets the user explicitly choose one; the game never adds two wallets together. Sign-out restores guest data without overwriting the account.
 
-The live game at `arcade-game-uni.vercel.app` uses the public Firebase web settings from the project's reserved Hosting URL. Other hosts need their own configuration.
+The live game at `arcade-game-uni.vercel.app` uses the public Firebase web settings for Cloud Hop Web in `api/firebase-config.mjs`. Other hosts need their own configuration.
 
 ### Deploying your own copy (Firebase + Vercel)
 
